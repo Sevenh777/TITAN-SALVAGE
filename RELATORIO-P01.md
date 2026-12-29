@@ -1,4 +1,4 @@
-# Protótipo 01: escavação (versão 0.1.0)
+# Protótipo 01: escavação (versão 0.1.1)
 
 - **Branch:** `prototype/01-escavacao-animada` (não integrada à main)
 - **Arquivos:** `index.html`, `src/main.js`, `src/terrain.js`, `src/robot.js`, `src/tools.js`, `src/effects.js`
@@ -24,3 +24,6 @@ Primeira pessoa no deserto; mão e pá (30 créditos, permite segurar); animaç�
 
 ## Outras versões no repositório
 Já existiam as branches `prototype/01-excavacao` e `prototype/02-mina-vertical`, com outra implementação. Esta branch é independente e não altera nenhuma delas.
+
+## 0.1.1
+Olhar invertido corrigido: arrastar para a direita vira para a direita, e arrastar para cima olha para cima.

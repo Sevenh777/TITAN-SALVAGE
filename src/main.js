@@ -4,7 +4,7 @@ import { createRobot } from './robot.js';
 import { createParticles, createSound } from './effects.js';
 import { createRig, TOOLS } from './tools.js';
 
-const VERSION = '0.1.0', KEY = 'titan-salvage:p01', PRICE = 30;
+const VERSION = '0.1.1', KEY = 'titan-salvage:p01', PRICE = 30;
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
 
@@ -108,8 +108,8 @@ canvas.addEventListener('pointermove', ev => {
   if (look?.id !== ev.pointerId) return;
   if (Math.hypot(ev.clientX - look.sx, ev.clientY - look.sy) > 10) look.moved = true;
   if (look.moved) {
-    player.yaw += (ev.clientX - look.x) * .0045;
-    player.pitch = Math.min(1.2, Math.max(-1.35, player.pitch + (ev.clientY - look.y) * .0045));
+    player.yaw -= (ev.clientX - look.x) * .0045;
+    player.pitch = Math.min(1.2, Math.max(-1.35, player.pitch - (ev.clientY - look.y) * .0045));
   }
   look.x = ev.clientX; look.y = ev.clientY;
 });
