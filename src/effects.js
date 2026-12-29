@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 export function createParticles(scene, heightAt) {
   // Milhares de grãos pequenos desenhados como pontos redondos.
-  const MAX = 9000;
+  const MAX = 14000;
   const pos = new Float32Array(MAX * 3), col = new Float32Array(MAX * 3), size = new Float32Array(MAX);
   const geo = new THREE.BufferGeometry();
   const attr = (name, arr, n) => { const a = new THREE.BufferAttribute(arr, n); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
@@ -21,7 +21,7 @@ export function createParticles(scene, heightAt) {
   const rnd = () => Math.random() - .5;
   function spawn() {
     const i = next = (next + 1) % MAX, g = P[i], c = palette[Math.random() * palette.length | 0];
-    col.set([c.r, c.g, c.b], i * 3); g.s = .009 + Math.random() * Math.random() * .022; g.to = null;
+    col.set([c.r, c.g, c.b], i * 3); g.s = .009 + Math.random() * Math.random() * .022; g.to = null; g.wind = null;
     return g;
   }
   function emit(at, vel, spread, count) {
@@ -40,6 +40,56 @@ export function createParticles(scene, heightAt) {
       g.p.set(x, heightAt(x, z) + .02, z); g.v.set(-Math.sin(a), .6, Math.cos(a)); g.to = to; g.life = 1.2;
     }
   }
+  // Sopro: riscos curtos (vento e grãos velozes) e nuvens de areia que rolam para a frente.
+  const LINES = 2600;
+  const lpos = new Float32Array(LINES * 6), lcol = new Float32Array(LINES * 8);
+  const lgeo = new THREE.BufferGeometry();
+  const aLp = new THREE.BufferAttribute(lpos, 3), aLc = new THREE.BufferAttribute(lcol, 4);
+  aLp.setUsage(THREE.DynamicDrawUsage); aLc.setUsage(THREE.DynamicDrawUsage); lgeo.setAttribute('position', aLp); lgeo.setAttribute('color', aLc);
+  const lines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+  lines.frustumCulled = false; scene.add(lines);
+  let nl = 0;
+  function line(a, b, c, alpha) {
+    if (nl >= LINES) return;
+    lpos.set([a.x, a.y, a.z, b.x, b.y, b.z], nl * 6);
+    const k = uniforms.light.value;
+    lcol.set([c.r * k.r, c.g * k.g, c.b * k.b, alpha, c.r * k.r, c.g * k.g, c.b * k.b, 0], nl * 8); nl++;
+  }
+  const air = new THREE.Color('#fffaf0'), streak = new THREE.Color('#ffe2b0'), tail = new THREE.Vector3(), head = new THREE.Vector3();
+  const gusts = Array.from({ length: 70 }, () => ({ t: Math.random(), a: 0, r: 0 }));
+  const jet = { on: false, from: new THREE.Vector3(), to: new THREE.Vector3(), radius: 1 };
+  // Chamado a cada quadro enquanto sopra.
+  function wind(from, to, radius) { jet.on = true; jet.from.copy(from); jet.to.copy(to); jet.radius = radius; }
+  const sideA = new THREE.Vector3(), sideB = new THREE.Vector3(), along = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  function gustPoint(out, g, t) {
+    const spread = .05 + t * t * jet.radius * .75, a = g.a + t * 5;
+    return out.copy(jet.from).addScaledVector(along, t).addScaledVector(sideA, Math.cos(a) * spread * g.r).addScaledVector(sideB, Math.sin(a) * spread * g.r * .45);
+  }
+  function updateGusts(dt) {
+    if (!jet.on) return;
+    jet.on = false; along.copy(jet.to).sub(jet.from);
+    sideA.crossVectors(along, up).normalize(); sideB.crossVectors(sideA, along).normalize();
+    for (const g of gusts) {
+      g.t += dt * (2.6 + g.r);
+      if (g.t > 1.05) { g.t = Math.random() * .2; g.a = Math.random() * Math.PI * 2; g.r = .2 + Math.random(); }
+      line(gustPoint(head, g, g.t), gustPoint(tail, g, Math.max(0, g.t - .11)), air, .42 * Math.sin(Math.PI * Math.min(1, g.t)));
+    }
+  }
+  // Um grão levado pelo vento: acelera, gira, quica na duna e segue.
+  function blow(at, vel, push) {
+    const g = spawn();
+    g.p.copy(at); g.v.copy(vel); g.wind = push; g.life = .7 + Math.random() * .9; g.s = g.s * 1.7 + .006;
+  }
+  const clouds = Array.from({ length: 48 }, () => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    s.visible = false; scene.add(s); return { s, v: new THREE.Vector3(), life: 0, size: 1 };
+  });
+  let nc = 0;
+  function cloud(at, vel, size) {
+    const c = clouds[nc = (nc + 1) % clouds.length];
+    c.s.position.copy(at); c.v.copy(vel); c.size = size; c.life = 1; c.s.material.rotation = Math.random() * 6.3; c.s.visible = true;
+  }
+
   const d = new THREE.Vector3();
   function updateGrains(dt) {
     for (let i = 0; i < MAX; i++) {
@@ -51,6 +101,13 @@ export function createParticles(scene, heightAt) {
         if (l < .12) { g.life = 0; size[i] = 0; continue; }
         g.v.multiplyScalar(Math.exp(-dt * 4)).addScaledVector(d, dt * 22 / Math.max(.4, l));
         g.p.addScaledVector(g.v, dt);
+      } else if (g.wind) {
+        g.v.addScaledVector(g.wind, dt); g.v.y -= 8 * dt;
+        g.v.x += Math.sin(g.life * 23 + i) * dt * 4; g.v.z += Math.cos(g.life * 19 + i) * dt * 4;
+        g.v.multiplyScalar(Math.exp(-dt * .9)); g.p.addScaledVector(g.v, dt);
+        const floor = heightAt(g.p.x, g.p.z) + .008;
+        if (g.p.y < floor) { g.p.y = floor; g.v.y = Math.abs(g.v.y) * .4; g.v.x *= .75; g.v.z *= .75; }
+        if (!(i % 3) && g.life > 0) line(g.p, tail.copy(g.p).addScaledVector(g.v, -.045), streak, .95 * Math.min(1, g.life * 3));
       } else {
         g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt);
         const floor = heightAt(g.p.x, g.p.z) + .008;
@@ -66,6 +123,17 @@ export function createParticles(scene, heightAt) {
   gr.addColorStop(0, 'rgba(255,225,180,.8)'); gr.addColorStop(1, 'rgba(255,225,180,0)');
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  // Nuvem mais escura e granulada que a poeira das outras ferramentas.
+  const cc = document.createElement('canvas'); cc.width = cc.height = 128;
+  const cx = cc.getContext('2d');
+  for (let i = 0; i < 260; i++) {
+    const a = Math.random() * 6.3, r = Math.sqrt(Math.random()) * 46, px = 64 + Math.cos(a) * r, py = 64 + Math.sin(a) * r, s = 6 + Math.random() * 14;
+    const g = cx.createRadialGradient(px, py, 0, px, py, s);
+    g.addColorStop(0, `rgba(${215 + Math.random() * 40 | 0},${160 + Math.random() * 45 | 0},${96 + Math.random() * 40 | 0},.34)`); g.addColorStop(1, 'rgba(225,175,115,0)');
+    cx.fillStyle = g; cx.fillRect(px - s, py - s, s * 2, s * 2);
+  }
+  const sandTex = new THREE.CanvasTexture(cc); sandTex.colorSpace = THREE.SRGBColorSpace;
+  for (const c of clouds) c.s.material.map = sandTex;
   const puffs = Array.from({ length: 30 }, () => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     s.visible = false; scene.add(s); return { s, life: 0 };
@@ -79,16 +147,23 @@ export function createParticles(scene, heightAt) {
     }
   }
   function update(dt) {
-    updateGrains(dt);
+    nl = 0; updateGusts(dt); updateGrains(dt);
+    lgeo.setDrawRange(0, nl * 2); aLp.needsUpdate = aLc.needsUpdate = true;
+    for (const c of clouds) {
+      if (c.life <= 0) continue;
+      c.life -= dt * .95; c.v.multiplyScalar(Math.exp(-dt * 1.8)); c.s.position.addScaledVector(c.v, dt);
+      const age = 1 - c.life;
+      c.s.scale.setScalar(c.size * (.45 + age * 1.9)); c.s.material.opacity = Math.max(0, Math.min(1, age * 7) * c.life) * .9; c.s.visible = c.life > 0;
+    }
     for (const d of puffs) {
       if (d.life <= 0) continue;
       d.life -= dt * 1.3; d.s.scale.setScalar(d.size * (1.6 - d.life)); d.s.position.y += dt * .25;
       d.s.material.opacity = Math.max(0, d.life) * .6; d.s.visible = d.life > 0;
     }
   }
-  const tint = color => { uniforms.light.value.copy(color); for (const d of puffs) d.s.material.color.copy(color); };
+  const tint = color => { uniforms.light.value.copy(color); for (const d of [...puffs, ...clouds]) d.s.material.color.copy(color); };
   const resize = h => uniforms.scale.value = h;
-  return { emit, suck, dust, update, tint, resize };
+  return { emit, suck, blow, wind, cloud, dust, update, tint, resize };
 }
 
 export function createSound() {

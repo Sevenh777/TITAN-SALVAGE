@@ -119,10 +119,6 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     if (id !== 'vacuum' && id !== 'blower') loads[id] = part(m, loadGeo, loadMat, 0, id === 'hand' ? .045 : .035, id === 'hand' ? .13 : .2);
   }
   let id = 'hand', act = null, idle = 0, feed = 0, carry = 0, puff = 0;
-  // Jato de ar: um cone quase transparente do bico até a areia.
-  const jet = part(scene, new THREE.CylinderGeometry(1, .08, 1, 20, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#fff4dc', transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide }), 0, 0, 0);
-  jet.castShadow = false; jet.visible = false;
   // Antebraço: liga o pulso da luva ao ombro, para o braço nunca ficar solto no ar.
   const armGeo = new THREE.CylinderGeometry(.075, .11, 1, 14).rotateX(Math.PI / 2);
   const arm = part(scene, armGeo, std('#35545f'), 0, 0, 0); arm.castShadow = false;
@@ -145,7 +141,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       Object.assign(TOOLS[id], up);
       if (id === 'excavator') excavator.upgrade(up);
       else { models[id].scale.setScalar(up.size); models[id].userData.tint.color.set(up.color); }
-    } sound.vacuum(false); sound.blower(false); jet.visible = false; feed = 0; excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
+    } sound.vacuum(false); sound.blower(false); feed = 0; excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
   setTool('hand');
 
   const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28], vacuum: [.55, -.62, -1.6], blower: [.34, -.34, -1.25] };
@@ -203,22 +199,27 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       m.position.x += Math.sin(idle * 61) * .006; m.position.y += Math.sin(idle * 47) * .006;
       m.lookAt(m.position.clone().multiplyScalar(2).sub(aim)); // -Z aponta para a mira
     } else m.quaternion.copy(r.q);
-    sound.blower(on); jet.visible = on;
+    sound.blower(on); 
     if (on) {
       m.updateMatrixWorld(true); mouth.copy(m.position);
-      jet.position.copy(mouth); jet.lookAt(aim); jet.scale.set(T.radius * .7, T.radius * .7, mouth.distanceTo(aim));
-      jet.material.opacity = .08 + Math.random() * .04;
+      particles.wind(mouth, aim, T.radius);
       const away = new THREE.Vector3(aim.x - camera.position.x, 0, aim.z - camera.position.z).normalize();
-      const side = new THREE.Vector3(-away.z, 0, away.x);
-      // Leque de grãos arremessados em arco, para a frente e para os lados.
-      for (let n = 0; n < 5; n++) {
-        const s = (Math.random() - .5) * 2, from = aim.clone().addScaledVector(side, s * T.radius * .7).addScaledVector(away, (Math.random() - .3) * T.radius * .6);
-        from.y = terrain.heightAt(from.x, from.z) + .08;
-        particles.emit(from, away.clone().multiplyScalar(3 + Math.random() * 3).addScaledVector(side, s * 2.5).setY(2 + Math.random() * 2.5), 1.2, Math.ceil(dt * 60));
+      const side = new THREE.Vector3(-away.z, 0, away.x), push = away.clone().multiplyScalar(9);
+      const spot = (s, f) => {
+        const p = aim.clone().addScaledVector(side, s * T.radius).addScaledVector(away, f * T.radius);
+        p.y = terrain.heightAt(p.x, p.z) + .06; return p;
+      };
+      // Leque de areia: sai rasteiro da mira, abre para os lados e sobe.
+      for (let n = Math.ceil(dt * 2600 * T.radius); n > 0; n--) {
+        const s = (Math.random() - .5) * 1.5, lift = Math.random();
+        particles.blow(spot(s * (.3 + Math.random() * .4), (Math.random() - .6) * .7),
+          away.clone().multiplyScalar(2.5 + Math.random() * 5).addScaledVector(side, s * 3.2).setY(.5 + lift * lift * 4.5), push);
       }
-      particles.emit(mouth, aim.clone().sub(mouth).multiplyScalar(2.2), .6, 1);
       puff -= dt;
-      if (puff <= 0) { puff = .16; particles.dust(aim.clone().addScaledVector(away, T.radius), T.radius * 1.2); }
+      if (puff <= 0) {
+        puff = .07; const s = (Math.random() - .5) * 1.4;
+        particles.cloud(spot(s * .5, .3), away.clone().multiplyScalar(3.5 + Math.random() * 2).addScaledVector(side, s * 2).setY(1.1 + Math.random()), T.radius * .8);
+      }
       carry += dt;
       if (carry >= .05) {
         const c = aim.clone().addScaledVector(away, T.radius * .2);
