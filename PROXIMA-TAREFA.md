@@ -1,6 +1,6 @@
 # Próxima tarefa — Protótipo 01: escavação satisfatória
 
-**Situação (28/12/2026):** versão 0.2.0 na `main` (escavação e ciclo de dia e noite), aprovada por Pedro Henrique; ver `RELATORIO-0.2.0-dia-e-noite.md`. Pedido dele: depois, melhorar as partículas para parecerem grãos de areia de verdade. Próximo passo: definir com ele a próxima etapa.
+**Situação (28/12/2026):** versão 0.3.2 na `main` (escavação, dia e noite, grãos, ferramentas, robôs, mira central, paisagem), aprovada por Pedro Henrique; ver `RELATORIO-0.3.0-ferramentas.md`. Próximo passo a definir com ele.
 
 Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 

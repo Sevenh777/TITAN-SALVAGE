@@ -1,6 +1,6 @@
 # Ferramentas, grãos e paisagem (versão 0.3.0)
 
-- **Branch:** `feature/ferramentas` (aguardando aprovação para a `main`)
+- **Branch:** `feature/ferramentas` (aprovada por Pedro Henrique e integrada à `main`)
 - **Arquivos:** `src/bots.js` (novo), `src/effects.js`, `src/tools.js`, `src/main.js`, `index.html`, `docs/GDD.md`
 - **Areia:** grãos pequenos em várias cores no lugar dos triângulos.
 - **Ferramentas:** mão, pá (30), pá grande (120), aspirador (350), robô aspirador (500, encarece a cada compra, até 5). Preços provisórios.
