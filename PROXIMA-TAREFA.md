@@ -26,3 +26,6 @@ Criar branch `prototype/01-excavacao` a partir de main. Implementar somente o es
 
 ## Estado da entrega
 Protótipo inicial implementado na branch `prototype/01-excavacao`, versão 0.1.0. Consulte [relatório](docs/RELATORIO-0.1.0.md). Aguarda teste de Pedro Henrique antes de iniciar automação ou ampliar escopo.
+
+## Protótipo 02 — direção revisada
+Após teste de Pedro, trocamos a escavação rasa e horizontal pela mina vertical com titã em pé e câmera principal em primeira pessoa. Validar no Android o ritmo de escavação, animação e sons, acesso aos níveis mais profundos, ergonomia do analógico e efeitos de cada melhoria. Não iniciar desmontagem nem outros sistemas antes do feedback. Consulte [GDD](docs/GDD.md) e [relatório 0.2.0](docs/RELATORIO-0.2.0.md).

@@ -1,25 +1,28 @@
 <!doctype html>
 <html lang="pt-BR"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#17292f"><title>TITAN: Salvage · Protótipo 0.1.0</title><link rel="stylesheet" href="./style.css">
+<meta name="theme-color" content="#17292f"><title>TITAN: Salvage · Protótipo 0.2.0</title><link rel="stylesheet" href="./style.css">
 </head><body>
 <main id="game" aria-label="TITAN Salvage">
 <div id="viewport"></div>
 <header class="hud">
-  <div class="brand"><span class="symbol">◢</span><span><strong>TITAN<span class="accent">.</span></strong><span class="sub">SALVAGE <small>· 0.1.0</small></span></span></div>
+  <div class="brand"><span class="symbol">◢</span><span><strong>TITAN<span class="accent">.</span></strong><span class="sub">SALVAGE <small>· 0.2.0</small></span></span></div>
   <div class="stat"><span>SUCATA</span><strong id="coins">0</strong><small>créditos</small></div>
   <div class="stat progress"><div><span>REVELADO</span><strong id="percent">0%</strong></div><div id="bar"><i id="fill"></i></div></div>
   <button id="menu" aria-label="Opções" title="Opções">☰</button>
 </header>
-<aside id="objective" class="panel"><b id="objectiveTitle">Uma descoberta enterrada</b><p id="hint">Segure sobre a terra para remover o solo. Procure o metal exposto.</p></aside>
-<div class="right-controls"><button id="orbit" aria-label="Girar câmera">◉<span>Câmera</span></button><div class="zoom"><button id="zoomIn" aria-label="Aproximar">＋</button><button id="zoomOut" aria-label="Afastar">−</button></div><button id="home" aria-label="Centralizar câmera">⌂</button></div>
+<aside id="objective" class="panel"><b id="objectiveTitle">Uma descoberta enterrada</b><p id="hint">Olhe para a terra e segure ESCAVAR. Procure a ponta metálica.</p></aside>
+<div class="right-controls"><button id="orbit" aria-label="Alternar visão">◉<span>Visão</span></button><div class="zoom" hidden><button id="zoomIn" aria-label="Aproximar">＋</button><button id="zoomOut" aria-label="Afastar">−</button></div><button id="home" aria-label="Voltar à borda">⌂<span>Borda</span></button></div>
+<div id="depth"><small>PROFUNDIDADE</small><b id="depthValue">0,0 m</b></div>
+<div id="reticle" aria-hidden="true"><i></i></div>
+<div id="joystick" role="slider" aria-label="Andar"><div id="stick"></div></div><button id="digButton" aria-label="Escavar">⛏<span>ESCAVAR</span></button>
 <div id="clue" aria-hidden="true"><span>METAL DETECTADO</span><i></i></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <footer class="toolbox">
  <div class="tool"><div class="toolicon" id="toolIcon">🥄</div><div><small>FERRAMENTA ATUAL</small><b id="toolName">Colher</b><span id="toolRate">Escavação manual</span></div></div>
  <button id="upgrade" class="upgrade"><span><small>PRÓXIMA FERRAMENTA</small><b id="upgradeName">Pá</b></span><strong id="upgradeCost">25 ¢</strong></button>
 </footer>
-<div id="options" class="modal" hidden><div class="dialog"><h2>Opções</h2><p>Arraste no modo câmera para girar; use dois dedos para aproximar ou girar.</p><button id="reset">Reiniciar escavação</button><button id="close">Continuar</button></div></div>
+<div id="options" class="modal" hidden><div class="dialog"><h2>Opções</h2><p>Analógico para caminhar, arraste a tela para olhar e segure Escavar. Visão permite observar a mina de cima.</p><button id="mute">Som: ligado</button><button id="reset">Reiniciar escavação</button><button id="close">Continuar</button></div></div>
 <div id="confirm" class="modal" hidden><div class="dialog"><h2>Nova escavação?</h2><p>Isso apaga o progresso deste protótipo neste navegador.</p><button id="resetYes" class="danger">Reiniciar do zero</button><button id="resetNo">Cancelar</button></div></div>
 <div id="loading" class="modal"><div class="dialog"><span class="accent">TITAN / SALVAGE</span><h2>Preparando a escavação…</h2><p id="loadText">Carregando o ambiente 3D.</p></div></div>
-</main><script type="module" src="./src/main.js?v=010"></script></body></html>
+</main><script type="module" src="./src/main.js?v=020"></script></body></html>

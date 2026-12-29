@@ -1,137 +1,134 @@
 import * as T from '../vendor/three.module.min.js';
-import {SIZE,N,STEP,MIN,TOOLS,initialTerrain,index,world,dig,revelation,createState,decode,encode,upgrade,storageKey} from './terrain.js';
+import {SIZE,N,STEP,MIN,TOOLS,CREDIT_RATE,MILESTONES,initialTerrain,index,world,dig,revelation,heightAt,revealedMilestones,createState,decode,encode,upgrade,storageKey} from './terrain.js';
 import {makeTitan,makeWorker} from './titan.js';
-const el=id=>document.getElementById(id);
-let state;try{state=decode(localStorage.getItem(storageKey))}catch{state=createState()}
-const initial=initialTerrain();
-const view=el('viewport'), scene=new T.Scene();
-scene.background=new T.Color(0xa7bcb7);scene.fog=new T.FogExp2(0xa7bcb7,.012);
-let renderer;
-try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement)}
+import {viewTool,setViewTool,animateViewTool} from './viewmodel.js';
+import {DigSound} from './sound.js';
+const el=id=>document.getElementById(id);let state;
+try{state=decode(localStorage.getItem(storageKey))}catch{state=createState()}
+const initial=initialTerrain(),view=el('viewport'),scene=new T.Scene();
+scene.background=new T.Color(0xa4bac0);scene.fog=new T.Fog(0xa4bac0,62,155);
+let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement)}
 catch(e){el('loadText').textContent='Não foi possível iniciar o WebGL neste navegador. Tente Chrome ou outro dispositivo.';throw e}
-const canvas=renderer.domElement;
-const camera=new T.PerspectiveCamera(42,1,.15,220);
-let yaw=.69,pitch=.77,distance=36;
-const target=new T.Vector3(3,-.35,1.2);
-function updateCamera(){const h=distance*Math.cos(pitch);camera.position.set(target.x+h*Math.sin(yaw),target.y+distance*Math.sin(pitch),target.z+h*Math.cos(yaw));camera.lookAt(target);camera.updateMatrixWorld()}
-function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);camera.fov=camera.aspect<1?58:42;camera.updateProjectionMatrix();updateCamera()}
-window.addEventListener('resize',resize);
-scene.add(new T.HemisphereLight(0xcce3df,0x705344,2.0));
-const sun=new T.DirectionalLight(0xffd4a1,2.35);sun.position.set(-12,28,15);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:75});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;sun.shadow.normalBias=.04;scene.add(sun);
-const ground=new T.Mesh(new T.PlaneGeometry(180,180),new T.MeshStandardMaterial({color:0x98866b,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=MIN-.15;ground.receiveShadow=true;scene.add(ground);
-const outsideMat=new T.MeshStandardMaterial({color:0x98866b,roughness:1});
-for(const [x,z,w,d] of [[0,42,116,52],[0,-42,116,52],[42,0,52,32],[-42,0,52,32]]){
- const tile=new T.Mesh(new T.PlaneGeometry(w,d),outsideMat);tile.rotation.x=-Math.PI/2;tile.position.set(x,.65,z);tile.receiveShadow=true;scene.add(tile)
+const canvas=renderer.domElement,camera=new T.PerspectiveCamera(70,1,.08,230),toolCamera=new T.PerspectiveCamera(63,1,.03,5),toolScene=new T.Scene();
+toolScene.add(new T.HemisphereLight(0xe4f5f4,0x90735a,2.4));const tl=new T.DirectionalLight(0xffdfbb,2);tl.position.set(-3,4,1);toolScene.add(tl,viewTool);
+let overview=false,oyaw=.7,opitch=.86,odist=88,walkPhase=0,deepest=0,sy=heightAt(state.height,state.player.x,state.player.z),velY=0;
+const look=new T.Vector3(),eye=new T.Vector3(),otarget=new T.Vector3(0,-12,0);
+function updateCamera(){
+ if(overview){otarget.y=-Math.min(22,deepest*.50);const h=odist*Math.cos(opitch);camera.position.set(otarget.x+h*Math.sin(oyaw),otarget.y+odist*Math.sin(opitch),otarget.z+h*Math.cos(oyaw));camera.lookAt(otarget)}
+ else{const p=state.player;eye.set(p.x,sy+1.69+Math.sin(walkPhase*2)*.023,p.z);look.set(Math.sin(p.yaw)*Math.cos(p.pitch),Math.sin(p.pitch),-Math.cos(p.yaw)*Math.cos(p.pitch));camera.position.copy(eye);camera.lookAt(eye.clone().add(look))}
+ camera.updateMatrixWorld();
 }
-const terrainGeom=new T.PlaneGeometry(SIZE,SIZE,N,N);terrainGeom.rotateX(-Math.PI/2);
-const positions=terrainGeom.attributes.position,colors=new Float32Array(positions.count*3);
-terrainGeom.setAttribute('color',new T.BufferAttribute(colors,3));
-const terrain=new T.Mesh(terrainGeom,new T.MeshStandardMaterial({vertexColors:true,roughness:.97,metalness:0,side:T.DoubleSide}));terrain.receiveShadow=true;scene.add(terrain);
-const soil0=new T.Color(0xa88e67),soil1=new T.Color(0x6f5240),soil2=new T.Color(0x94745c),c=new T.Color();
-function refreshVertex(k){const v=state.height[k],dep=Math.max(0,initial[k]-v);positions.setY(k,v);c.copy(soil0).lerp(soil1,Math.min(1,dep/.95)).lerp(soil2,Math.min(1,Math.max(0,dep-1.5)/2)*.65);const rand=Math.sin(k*12.9898+Math.floor(k/(N+1))*78.233)*43758.5453;c.multiplyScalar(.94+.10*(rand-Math.floor(rand)));colors[k*3]=c.r;colors[k*3+1]=c.g;colors[k*3+2]=c.b}
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=toolCamera.aspect=w/Math.max(h,1);camera.fov=overview?48:(camera.aspect<1?77:65);camera.updateProjectionMatrix();toolCamera.updateProjectionMatrix();updateCamera()}
+window.addEventListener('resize',resize);
+scene.add(new T.HemisphereLight(0xd1e8e4,0x715347,2.35));
+const sun=new T.DirectionalLight(0xffd2a1,2.0);sun.position.set(-32,42,24);sun.target.position.set(0,-14,0);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:155});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00055;sun.shadow.normalBias=.11;scene.add(sun,sun.target);
+const ground=new T.Mesh(new T.PlaneGeometry(190,190),new T.MeshStandardMaterial({color:0x786149,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=MIN-.3;ground.receiveShadow=true;scene.add(ground);
+const outsideMat=new T.MeshStandardMaterial({color:0xa4916d,roughness:1});
+for(const [x,z,w,d] of [[0,66,200,68],[0,-66,200,68],[66,0,68,64],[-66,0,68,64]]){const tile=new T.Mesh(new T.PlaneGeometry(w,d),outsideMat);tile.rotation.x=-Math.PI/2;tile.position.set(x,.65,z);tile.receiveShadow=true;scene.add(tile)}
+const terrainGeom=new T.PlaneGeometry(SIZE,SIZE,N,N);terrainGeom.rotateX(-Math.PI/2);const positions=terrainGeom.attributes.position,colors=new Float32Array(positions.count*3);
+terrainGeom.setAttribute('color',new T.BufferAttribute(colors,3));const textureCanvas=document.createElement('canvas');textureCanvas.width=textureCanvas.height=128;
+const tc=textureCanvas.getContext('2d');tc.fillStyle='#dfd8cb';tc.fillRect(0,0,128,128);let rnd=2813;const random=()=>{rnd=(rnd*1664525+1013904223)>>>0;return rnd/4294967296};
+for(let i=0;i<2800;i++){const g=168+Math.floor(random()*84);tc.fillStyle='rgba('+g+','+g+','+g+','+(random()*.28)+')';tc.fillRect(random()*128,random()*128,1+random()*2,1+random()*2)}
+const soilTexture=new T.CanvasTexture(textureCanvas);soilTexture.colorSpace=T.SRGBColorSpace;soilTexture.wrapS=soilTexture.wrapT=T.RepeatWrapping;soilTexture.repeat.set(36,36);
+const terrain=new T.Mesh(terrainGeom,new T.MeshStandardMaterial({map:soilTexture,vertexColors:true,roughness:.96,side:T.DoubleSide}));terrain.receiveShadow=true;scene.add(terrain);
+const strata=[new T.Color(0xa38c68),new T.Color(0x84664e),new T.Color(0xa17b58),new T.Color(0x66534b),new T.Color(0x897467)],c=new T.Color();
+function refreshVertex(k){const v=state.height[k],dep=Math.max(0,initial[k]-v);positions.setY(k,v);const layer=Math.min(3,Math.floor(dep/9)),blend=Math.min(1,dep/9-layer);c.copy(strata[layer]).lerp(strata[layer+1],blend);const rand=Math.sin(k*12.9898+Math.floor(k/(N+1))*78.233)*43758.5453;c.multiplyScalar(.91+.14*(rand-Math.floor(rand)));colors[k*3]=c.r;colors[k*3+1]=c.g;colors[k*3+2]=c.b}
 function refreshTerrain(indices){if(indices)for(const k of indices)refreshVertex(k);else for(let k=0;k<positions.count;k++)refreshVertex(k);positions.needsUpdate=true;terrainGeom.attributes.color.needsUpdate=true;terrainGeom.computeVertexNormals();terrainGeom.computeBoundingSphere()}
 refreshTerrain();
-const titan=makeTitan();scene.add(titan);
-const worker=makeWorker();worker.position.set(9,1,5);scene.add(worker);
-// Cliff-like perimeter side faces, fixed boundaries stay intact.
-const sideMat=new T.MeshStandardMaterial({color:0x78614d,roughness:1});
-const sideVertices=[],sideIndices=[];
-function sidePoint(i,z,k){return [world(i),initial[index(i,z)],world(z)]}
-for(const edge of [[0,0,N,0],[N,0,N,N],[N,N,0,N],[0,N,0,0]]){
- for(let p=0;p<N;p++){const [x1,z1,x2,z2]=edge, u=p/N,v=(p+1)/N, a=sidePoint(Math.round(x1+(x2-x1)*u),Math.round(z1+(z2-z1)*u)), b=sidePoint(Math.round(x1+(x2-x1)*v),Math.round(z1+(z2-z1)*v)),q=sideVertices.length/3;sideVertices.push(...a,...b,b[0],MIN,b[2],a[0],MIN,a[2]);sideIndices.push(q,q+1,q+2,q,q+2,q+3)}}
-const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(sideVertices,3));sg.setIndex(sideIndices);sg.computeVertexNormals();const sides=new T.Mesh(sg,sideMat);sides.material.side=T.DoubleSide;scene.add(sides);
-// Scene dressing: low-cost boundary posts and distant industrial ruins.
-const postMat=new T.MeshStandardMaterial({color:0xc89951,roughness:.8});
-const postGeo=new T.BoxGeometry(.13,.95,.13),posts=new T.InstancedMesh(postGeo,postMat,28);
-let pi=0;const obj=new T.Object3D();
-for(let i=0;i<7;i++)for(const [x,z] of [[-16.5,-13.8+i*4.6],[16.5,-13.8+i*4.6],[-13.8+i*4.6,-16.5],[-13.8+i*4.6,16.5]]){obj.position.set(x,1.05,z);obj.updateMatrix();posts.setMatrixAt(pi++,obj.matrix)}scene.add(posts);
-const skyMat=new T.MeshStandardMaterial({color:0x899c9b,roughness:1});
-for(let i=0;i<28;i++){
- const angle=i*.72,h=4+(i*7%15),r=49+(i%5)*5;
- const m=new T.Mesh(new T.BoxGeometry(3+i%4,h,3+i%3),skyMat);m.position.set(Math.cos(angle)*r,.65+h/2,Math.sin(angle)*r);m.rotation.y=i*.2;scene.add(m)
+const titan=makeTitan();scene.add(titan);titan.updateMatrixWorld(true);
+const worker=makeWorker();worker.visible=false;scene.add(worker);
+const boxes=[];titan.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();boxes.push(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))}});
+const postMat=new T.MeshStandardMaterial({color:0xc89951,roughness:.8}),postGeo=new T.BoxGeometry(.14,1.6,.14),posts=new T.InstancedMesh(postGeo,postMat,48);let pi=0;const obj=new T.Object3D();
+for(let i=0;i<12;i++)for(const [x,z] of [[-32.4,-30+i*5.45],[32.4,-30+i*5.45],[-30+i*5.45,-32.4],[-30+i*5.45,32.4]]){obj.position.set(x,1.45,z);obj.updateMatrix();posts.setMatrixAt(pi++,obj.matrix)}scene.add(posts);
+const skyMat=new T.MeshStandardMaterial({color:0x7d969b,roughness:1});
+for(let i=0;i<32;i++){const angle=i*.72,h=4+(i*7%18),r=68+(i%5)*5,m=new T.Mesh(new T.BoxGeometry(5+i%4,h,6+i%3),skyMat);m.position.set(Math.cos(angle)*r,.65+h/2,Math.sin(angle)*r);m.rotation.y=i*.2;scene.add(m)}
+const propMetal=new T.MeshStandardMaterial({color:0x657778,roughness:.8,metalness:.3}),propWood=new T.MeshStandardMaterial({color:0x9d7853,roughness:1}),propOrange=new T.MeshStandardMaterial({color:0xc18c4e,roughness:.8});
+function prop(x,y,z,w,h,d,m){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o)}
+prop(20,1.16,-7,4,.9,2,propMetal);prop(20,1.67,-7,3.9,.14,1.9,propOrange);prop(20,.82,-7,4.2,.22,2.1,propWood);for(let i=0;i<4;i++)prop(19+i*.74,1.2,-10,.63,.9,.63,propOrange);
+// Mark the discovery on the ground: simple survey stake, not part of the robot.
+const marker=new T.Group();marker.position.set(8.9,1.0,-.45);const markerStem=new T.Mesh(new T.BoxGeometry(.09,1.5,.09),propOrange);markerStem.position.y=.65;marker.add(markerStem);const flag=new T.Mesh(new T.BoxGeometry(.5,.29,.05),propOrange);flag.position.set(.2,1.23,0);marker.add(flag);scene.add(marker);
+const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),targets=[];
+for(let j=0;j<=N;j+=2)for(let i=0;i<=N;i+=2){
+ const x=world(i),z=world(j),k=index(i,j);if(Math.abs(x)>11||Math.abs(z)>5)continue;
+ ray.set(new T.Vector3(x,5,z),down);const hits=ray.intersectObject(titan,true);if(hits.length){const lowest=hits[hits.length-1].point.y;targets.push({k,initial:initial[k],roof:Math.max(MIN+.18,lowest-.7)})}
 }
-const propMetal=new T.MeshStandardMaterial({color:0x697a79,roughness:.78,metalness:.2}),propWood=new T.MeshStandardMaterial({color:0x9e7852,roughness:1}),propOrange=new T.MeshStandardMaterial({color:0xc18c4e,roughness:.8});
-function prop(x,y,z,w,h,d,mat){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m)}
-prop(18,1.15,-4,2.8,.78,1.5,propMetal);prop(18,1.6,-4,2.7,.15,1.4,propOrange);
-prop(18,.81,-4,3,.26,1.6,propWood);
-for(let i=0;i<3;i++)prop(17.3+i*.65,1.05,-7,.5,.8,.5,propOrange);
-for(let j=0;j<4;j++)prop(17.9,.8+j*.21,6,1.6,.12,1.1,propWood);
-const clueV=new T.Vector3(6.85,.05,2.4);
-function updateClue(){
- const p=clueV.clone().project(camera),clue=el('clue');
- if(state.tool>0||shownPercent>=8||p.z>1||Math.abs(p.x)>.88||Math.abs(p.y)>.8){clue.style.display='none';return}
- clue.style.display='block';clue.style.left=((p.x+1)/2*view.clientWidth)+'px';clue.style.top=((1-p.y)/2*view.clientHeight)+'px';
-}
-// Precompute top-facing metal targets. This reads the same robot model the player sees.
-const targets=[],ray=new T.Raycaster();const down=new T.Vector3(0,-1,0);
-titan.updateMatrixWorld(true);
-for(let z=18;z<=65;z++)for(let x=18;x<=62;x++){
- const k=index(x,z);ray.set(new T.Vector3(world(x),8,world(z)),down);
- const hit=ray.intersectObject(titan,true)[0];if(hit&&hit.point.y>MIN+.18&&hit.point.y<initial[k]-.03)targets.push({k,initial:initial[k],roof:hit.point.y});
-}
-const probeElement=el('percent');
-let shownPercent=0,saveDirty=false,lastSave=performance.now(),lastToast=0;
-function notify(message){el('toast').textContent=message;el('toast').classList.add('visible');lastToast=performance.now()}
-function save(){try{localStorage.setItem(storageKey,encode(state));saveDirty=false}catch{}}
+const sound=new DigSound();try{sound.enabled=localStorage.getItem('titan.sound')!=='off'}catch{}
+function setMute(){el('mute').textContent='Som: '+(sound.enabled?'ligado':'desligado')}
+setMute();el('mute').onclick=()=>{sound.enabled=!sound.enabled;try{localStorage.setItem('titan.sound',sound.enabled?'on':'off')}catch{};if(sound.enabled)sound.unlock();setMute()};
+let dirty=false,lastSave=performance.now(),lastToast=0,shownPercent=0;
+function notify(msg){el('toast').textContent=msg;el('toast').classList.add('visible');lastToast=performance.now()}
+function save(){try{localStorage.setItem(storageKey,encode(state));dirty=false}catch{}}
 function refreshHud(){
- const pct=Math.floor(revelation(state.height,targets)*100);shownPercent=pct;
- probeElement.textContent=pct+'%';el('fill').style.width=pct+'%';el('coins').textContent=Math.floor(state.credits).toLocaleString('pt-BR');const t=TOOLS[state.tool],next=TOOLS[state.tool+1];el('toolName').textContent=t.name;el('toolIcon').textContent=t.icon;el('toolRate').textContent=t.description;
- el('upgradeName').textContent=next?.name||'Ferramenta máxima';el('upgradeCost').textContent=next?next.cost+' ¢':'✓';el('upgrade').disabled=!next||state.credits+1e-9<next.cost;
- if(pct>=96){el('objectiveTitle').textContent='O gigante foi descoberto!';el('hint').textContent='Continue limpando o solo ao redor ou examine o titã com a câmera.';if(!state.celebrated){state.celebrated=true;notify('Descoberta concluída!');saveDirty=true}}
- else if(state.tool>0){el('objectiveTitle').textContent='Revele o gigante';el('hint').textContent='Retire terra ao redor das peças para descobrir sua forma.'}
- else{el('objectiveTitle').textContent='Uma descoberta enterrada';el('hint').textContent='Segure ou arraste sobre a terra. Use os créditos para comprar uma pá.'}
+ const rawPct=revelation(state.height,targets)*100,pct=Math.floor(rawPct);shownPercent=pct;el('percent').textContent=(rawPct<10&&rawPct>0?rawPct.toFixed(1).replace('.',','):pct)+'%';el('fill').style.width=pct+'%';el('coins').textContent=Math.floor(state.credits).toLocaleString('pt-BR');const t=TOOLS[state.tool],next=TOOLS[state.tool+1];el('toolName').textContent=t.name;el('toolIcon').textContent=t.icon;el('toolRate').textContent=t.description;el('upgradeName').textContent=next?.name||'Ferramenta máxima';el('upgradeCost').textContent=next?next.cost.toLocaleString('pt-BR')+' ¢':'✓';el('upgrade').disabled=!next||state.credits<next.cost;el('depthValue').textContent=deepest.toFixed(1).replace('.',',')+' m';
+ const found=revealedMilestones(state.height);for(const i of found){if(!state.unlocked.includes(i)){state.unlocked.push(i);dirty=true;notify('Descoberta: '+MILESTONES[i].name+'!')}}
+ const nextPart=MILESTONES.find((m,i)=>!state.unlocked.includes(i));el('objectiveTitle').textContent=nextPart?'Descubra: '+nextPart.name:'O gigante está à vista';
+ el('hint').textContent=state.tool===0?'Mire a terra perto do metal e segure ESCAVAR. Caminhe com o analógico.':nextPart?'Desça pela escavação para revelar a próxima camada.':'Observe toda a mina pela Visão.';
+ if(pct>=98&&!state.celebrated){state.celebrated=true;notify('O titã foi desenterrado!');dirty=true}
 }
-el('upgrade').onclick=()=>{if(upgrade(state)){saveDirty=true;refreshHud();save();notify(TOOLS[state.tool].name+' adquirida!')}};
-el('menu').onclick=()=>{el('options').hidden=false;releaseAll()};el('close').onclick=()=>el('options').hidden=true;
-el('reset').onclick=()=>{el('options').hidden=true;el('confirm').hidden=false};
-el('resetNo').onclick=()=>el('confirm').hidden=true;
-el('resetYes').onclick=()=>{state=createState();refreshTerrain();refreshHud();save();el('confirm').hidden=true;notify('Nova escavação iniciada')};
-let cameraMode=false;
-el('orbit').onclick=()=>{cameraMode=!cameraMode;el('orbit').classList.toggle('active',cameraMode);el('orbit').setAttribute('aria-pressed',String(cameraMode));releaseAll();notify(cameraMode?'Arraste para girar a câmera':'Segure na terra para escavar')};
-const zoom=f=>{distance=T.MathUtils.clamp(distance*f,15,64);updateCamera()};el('zoomIn').onclick=()=>zoom(.8);el('zoomOut').onclick=()=>zoom(1.25);
-el('home').onclick=()=>{yaw=.69;pitch=.77;distance=43;target.set(0,-.6,0);updateCamera()};
-const mouse=new T.Vector2(),hitPoint=new T.Vector3();let pointerValid=false;let pointerX=0,pointerY=0,held=false;
-const pointers=new Map();
-let prevPinch=0,prevAngle=0,prevCenter=null;
-function sampleHeight(x,z){const i=T.MathUtils.clamp(Math.round(x/STEP+N/2),0,N),j=T.MathUtils.clamp(Math.round(z/STEP+N/2),0,N);return state.height[index(i,j)]}
-const brushGeom=new T.BufferGeometry();const brushArray=new Float32Array(49*3);brushGeom.setAttribute('position',new T.BufferAttribute(brushArray,3));const brush=new T.Line(brushGeom,new T.LineBasicMaterial({color:0xffd080,transparent:true,opacity:.95,depthTest:false}));brush.frustumCulled=false;brush.renderOrder=4;brush.visible=false;scene.add(brush);
-function pointAt(x,y){const bounding=canvas.getBoundingClientRect();mouse.set((x-bounding.left)/bounding.width*2-1,-((y-bounding.top)/bounding.height)*2+1);ray.setFromCamera(mouse,camera);const hit=ray.intersectObject(terrain,false)[0];if(!hit){brush.visible=false;return false}hitPoint.copy(hit.point);const r=TOOLS[state.tool].radius;for(let k=0;k<=48;k++){const a=k*Math.PI*2/48,X=hitPoint.x+Math.cos(a)*r,Z=hitPoint.z+Math.sin(a)*r;brushArray[k*3]=X;brushArray[k*3+1]=sampleHeight(X,Z)+.06;brushArray[k*3+2]=Z}brushGeom.attributes.position.needsUpdate=true;brush.visible=true;return true}
-function releaseAll(){held=false;pointerValid=false;pointers.clear();prevPinch=0;prevCenter=null;brush.visible=false}
-function setPointer(e){pointerX=e.clientX;pointerY=e.clientY;pointerValid=true}
-function orbit(dx,dy){yaw-=dx*.008;pitch=T.MathUtils.clamp(pitch+dy*.006,.42,1.45);updateCamera()}
-canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('pointerdown',e=>{if(!el('loading').hidden)return;e.preventDefault();canvas.setPointerCapture?.(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,orbit:e.button===2||cameraMode});
- if(pointers.size>1){held=false;brush.visible=false;prevPinch=0;return}
- setPointer(e);held=!(cameraMode||e.button===2);if(held&&pointAt(pointerX,pointerY)){excavate(.12);}
-});
-canvas.addEventListener('pointermove',e=>{
- const old=pointers.get(e.pointerId);if(old){const next={...old,x:e.clientX,y:e.clientY};pointers.set(e.pointerId,next);
- if(pointers.size>=2){const [a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y),ang=Math.atan2(a.y-b.y,a.x-b.x),C={x:(a.x+b.x)/2,y:(a.y+b.y)/2};if(prevPinch>0&&d>12){zoom(prevPinch/d);yaw+=prevAngle-ang;if(prevCenter){const dx=(C.x-prevCenter.x)*distance*.0018,dy=(C.y-prevCenter.y)*distance*.002;target.x=T.MathUtils.clamp(target.x-dx*Math.cos(yaw)-dy*Math.sin(yaw),-12,12);target.z=T.MathUtils.clamp(target.z+dx*Math.sin(yaw)-dy*Math.cos(yaw),-12,12)}updateCamera()}prevPinch=d;prevAngle=ang;prevCenter=C;held=false;brush.visible=false;return}
- if(old.orbit){orbit(next.x-old.x,next.y-old.y);return}
- if(held){const dx=e.clientX-old.x,dy=e.clientY-old.y,steps=Math.min(12,Math.ceil(Math.hypot(dx,dy)/18));for(let i=1;i<=steps;i++){pointerX=old.x+dx*i/steps;pointerY=old.y+dy*i/steps;if(pointAt(pointerX,pointerY))excavate(.024)}}
- }
- if(!cameraMode){setPointer(e);pointAt(pointerX,pointerY)}
-});
-function ended(e){pointers.delete(e.pointerId);held=false;prevPinch=0;prevCenter=null;if(e.pointerType!=='mouse'){pointerValid=false;brush.visible=false}if(saveDirty)save()}
-canvas.addEventListener('pointerup',ended);canvas.addEventListener('pointercancel',ended);canvas.addEventListener('lostpointercapture',ended);canvas.addEventListener('pointerleave',()=>{if(!held){pointerValid=false;brush.visible=false}});
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001));brush.visible=false},{passive:false});
-window.addEventListener('blur',()=>{releaseAll();if(saveDirty)save()});
-window.addEventListener('pagehide',()=>{if(saveDirty)save()});
-// Reusable grains: no new objects allocated per particle.
-const dustCount=105,dp=new Float32Array(dustCount*3),dc=new Float32Array(dustCount*3),life=new Float32Array(dustCount),vel=new Float32Array(dustCount*3);let dustCursor=0;
-for(let i=0;i<dustCount;i++){dp[i*3+1]=-100;dc.set([.75,.54,.33],i*3)}
-const dg=new T.BufferGeometry();dg.setAttribute('position',new T.BufferAttribute(dp,3));dg.setAttribute('color',new T.BufferAttribute(dc,3));const dust=new T.Points(dg,new T.PointsMaterial({size:.10,vertexColors:true,transparent:true,opacity:.88}));dust.frustumCulled=false;scene.add(dust);
-function spray(p){for(let j=0;j<5;j++){const i=(dustCursor++)%dustCount,k=i*3;dp[k]=p.x+(Math.random()-.5)*.45;dp[k+1]=p.y+.08;dp[k+2]=p.z+(Math.random()-.5)*.45;vel[k]=(Math.random()-.5)*1.8;vel[k+1]=1.2+Math.random()*2.2;vel[k+2]=(Math.random()-.5)*1.8;life[i]=.3+Math.random()*.45}}
-function updateDust(dt){for(let i=0;i<dustCount;i++){if(life[i]<=0)continue;const k=i*3;life[i]-=dt;if(life[i]<=0){dp[k+1]=-100;continue}vel[k+1]-=5.5*dt;dp[k]+=vel[k]*dt;dp[k+1]+=vel[k+1]*dt;dp[k+2]+=vel[k+2]*dt}dg.attributes.position.needsUpdate=true}
-function excavate(dt){
- const r=dig(state.height,hitPoint.x,hitPoint.z,TOOLS[state.tool],dt);if(r.volume<=0)return;
- state.volume+=r.volume;state.credits+=r.volume*13;saveDirty=true;refreshTerrain(r.changed);spray(hitPoint);
- worker.position.set(T.MathUtils.clamp(hitPoint.x+1.5,-15,15),0,T.MathUtils.clamp(hitPoint.z+1.6,-15,15));worker.position.y=sampleHeight(worker.position.x,worker.position.z);worker.rotation.y=Math.atan2(hitPoint.x-worker.position.x,hitPoint.z-worker.position.z);
+el('upgrade').onclick=()=>{if(upgrade(state)){setViewTool(state.tool);dirty=true;refreshHud();save();notify(TOOLS[state.tool].name+' adquirida!')}};
+el('menu').onclick=()=>{el('options').hidden=false;stopInputs()};el('close').onclick=()=>el('options').hidden=true;
+el('reset').onclick=()=>{el('options').hidden=true;el('confirm').hidden=false};el('resetNo').onclick=()=>el('confirm').hidden=true;
+el('resetYes').onclick=()=>{state=createState();sy=heightAt(state.height,state.player.x,state.player.z);velY=0;deepest=0;refreshTerrain();setViewTool(0);refreshHud();save();el('confirm').hidden=true;notify('Nova escavação');updateCamera()};
+function setOverview(value){overview=value;stopInputs();el('game').classList.toggle('overview',value);el('orbit').classList.toggle('active',value);el('orbit').setAttribute('aria-pressed',String(value));document.querySelector('.zoom').hidden=!value;worker.visible=value;resize();notify(value?'Visão geral da mina':'Primeira pessoa')}
+el('orbit').onclick=()=>setOverview(!overview);
+function zoom(f){odist=T.MathUtils.clamp(odist*f,25,130);updateCamera()}
+el('zoomIn').onclick=()=>zoom(.8);el('zoomOut').onclick=()=>zoom(1.25);
+el('home').onclick=()=>{if(overview){oyaw=.7;opitch=.86;odist=88;updateCamera();return}state.player={x:30.5,z:6,yaw:-1.3,pitch:-.40};sy=heightAt(state.height,30.5,6);velY=0;dirty=true;save();notify('Retornou à borda');updateCamera()};
+const keys=new Set();let moveX=0,moveZ=0,joystickId=null,digHeld=false,lookId=null,lastX=0,lastY=0,hasSoil=false,phase=0,strokeHit=false,walkSpeed=0;
+function stopInputs(){moveX=moveZ=0;keys.clear();joystickId=null;lookId=null;digHeld=false;phase=0;strokeHit=false;el('stick').style.transform='translate(-50%,-50%)';el('digButton').classList.remove('active')}
+const stick=el('stick'),joy=el('joystick');
+function joyMove(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.x-r.width/2)/(r.width*.36),z=(e.clientY-r.y-r.height/2)/(r.height*.36),len=Math.hypot(x,z);if(len>1){x/=len;z/=len}moveX=x;moveZ=-z;stick.style.transform='translate(calc(-50% + '+x*r.width*.32+'px), calc(-50% + '+z*r.height*.32+'px))'}
+joy.addEventListener('pointerdown',e=>{e.preventDefault();joystickId=e.pointerId;joy.setPointerCapture?.(e.pointerId);joyMove(e);sound.unlock()});
+joy.addEventListener('pointermove',e=>{if(joystickId===e.pointerId)joyMove(e)});for(const type of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(type,e=>{if(joystickId===e.pointerId){joystickId=null;moveX=moveZ=0;stick.style.transform='translate(-50%,-50%)'}});
+const db=el('digButton');function startDig(){if(overview||!el('options').hidden||!el('confirm').hidden)return;digHeld=true;strokeHit=false;phase=0;hasSoil=false;db.classList.add('active');sound.unlock()}
+function endDig(){digHeld=false;db.classList.remove('active');if(dirty)save()}
+db.addEventListener('pointerdown',e=>{e.preventDefault();db.setPointerCapture?.(e.pointerId);startDig()});for(const type of ['pointerup','pointercancel','lostpointercapture'])db.addEventListener(type,endDig);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{e.preventDefault();if(lookId!==null)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId);sound.unlock()});
+canvas.addEventListener('pointermove',e=>{if(lookId!==e.pointerId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+ if(overview){oyaw-=dx*.008;opitch=T.MathUtils.clamp(opitch+dy*.006,.32,1.43)}else{state.player.yaw+=dx*.005;state.player.pitch=T.MathUtils.clamp(state.player.pitch-dy*.005,-1.47,1.27);dirty=true}updateCamera()
+});for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(lookId===e.pointerId)lookId=null});
+canvas.addEventListener('wheel',e=>{if(overview){e.preventDefault();zoom(Math.exp(e.deltaY*.001))}},{passive:false});
+window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!digHeld)startDig()}});window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')endDig()});
+window.addEventListener('blur',()=>{stopInputs();if(dirty)save()});window.addEventListener('pagehide',()=>{if(dirty)save()});
+function blocked(x,z,y){return boxes.some(b=>x>b.min.x-.23&&x<b.max.x+.23&&z>b.min.z-.23&&z<b.max.z+.23&&y+1.45>b.min.y&&y+.2<b.max.y)}
+function move(dt){
+ if(overview)return;const p=state.player;let x=moveX+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),z=moveZ+(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}
+ const sp=3.0,dx=(Math.cos(p.yaw)*x+Math.sin(p.yaw)*z)*sp*dt,dz=(Math.sin(p.yaw)*x-Math.cos(p.yaw)*z)*sp*dt;
+ let moved=false;
+ function tryPosition(nx,nz){nx=T.MathUtils.clamp(nx,-32.5,32.5);nz=T.MathUtils.clamp(nz,-32.5,32.5);const y=heightAt(state.height,nx,nz);if(y>sy+Math.max(.35,dt*3)||blocked(nx,nz,Math.max(y,sy)))return false;p.x=nx;p.z=nz;return true}
+ if(Math.abs(dx)+Math.abs(dz)>0.0001){moved=tryPosition(p.x+dx,p.z+dz)||tryPosition(p.x+dx,p.z)||tryPosition(p.x,p.z+dz);dirty=true}
+ const floor=heightAt(state.height,p.x,p.z);if(sy>floor+.04){velY=Math.max(-10,velY-9.8*dt);sy=Math.max(floor,sy+velY*dt)}else{sy=floor;velY=0}
+ if(moved)walkPhase+=dt*10;else walkPhase*=.91;updateCamera();
 }
-let previous=performance.now(),digAccum=0,hudAccum=0;
-function frame(now){const dt=Math.min(.12,(now-previous)/1000);previous=now;digAccum+=dt;hudAccum+=dt;
- if(held&&pointerValid&&pointers.size===1&&digAccum>=.075){if(pointAt(pointerX,pointerY))excavate(digAccum);digAccum=0}else if(!held)digAccum=0;
- if(hudAccum>=.2){refreshHud();hudAccum=0}if(saveDirty&&now-lastSave>2000){save();lastSave=now}
- if(lastToast&&now-lastToast>2600){el('toast').classList.remove('visible');lastToast=0}
- updateClue();updateDust(dt);renderer.render(scene,camera);requestAnimationFrame(frame)}
-resize();refreshHud();el('loading').hidden=true;requestAnimationFrame(frame);
+// Static target with exact surface geometry: a tool cannot dig at a distant clicked point.
+const hitPoint=new T.Vector3();let aimValid=false,metalContact=false,aimTimer=0;
+const aimRay=new T.Raycaster();const center=new T.Vector2(0,0);
+function findAim(){if(overview){aimValid=false;return false}aimRay.setFromCamera(center,camera);const hit=aimRay.intersectObject(terrain,false)[0];const reach=TOOLS[state.tool].reach;
+ if(!hit||hit.distance>reach||Math.abs(hit.point.x)>31.9||Math.abs(hit.point.z)>31.9){aimValid=false;el('reticle').classList.add('bad');return false}
+ hitPoint.copy(hit.point);const m=aimRay.intersectObject(titan,true)[0];metalContact=!!m&&m.distance<=hit.distance+.25;
+ // Dig around exposed metal (never remove its mesh).
+ if(metalContact){const near=m.point;hitPoint.x=near.x;hitPoint.z=near.z;hitPoint.y=heightAt(state.height,near.x,near.z)}
+ aimValid=true;el('reticle').classList.remove('bad');return true;
+}
+const dustCount=120,dp=new Float32Array(dustCount*3),dc=new Float32Array(dustCount*3),life=new Float32Array(dustCount),vel=new Float32Array(dustCount*3);let dustCursor=0;
+for(let i=0;i<dustCount;i++){dp[i*3+1]=-100;dc.set([.66,.47,.28],i*3)}
+const dg=new T.BufferGeometry();dg.setAttribute('position',new T.BufferAttribute(dp,3));dg.setAttribute('color',new T.BufferAttribute(dc,3));const dust=new T.Points(dg,new T.PointsMaterial({size:.10,vertexColors:true,transparent:true,opacity:.89}));dust.frustumCulled=false;scene.add(dust);
+function spray(p){for(let j=0;j<12;j++){const i=(dustCursor++)%dustCount,k=i*3;dp[k]=p.x+(Math.random()-.5)*.58;dp[k+1]=p.y+.08;dp[k+2]=p.z+(Math.random()-.5)*.58;vel[k]=(Math.random()-.5)*2.0;vel[k+1]=1.5+Math.random()*2.3;vel[k+2]=(Math.random()-.5)*2;life[i]=.4+Math.random()*.55}}
+function updateDust(dt){for(let i=0;i<dustCount;i++){if(life[i]<=0)continue;const k=i*3;life[i]-=dt;if(life[i]<=0){dp[k+1]=-100;continue}vel[k+1]-=6*dt;dp[k]+=vel[k]*dt;dp[k+1]+=vel[k+1]*dt;dp[k+2]+=vel[k+2]*dt}dg.attributes.position.needsUpdate=true}
+function excavate(){if(!findAim())return false;const t=TOOLS[state.tool],r=dig(state.height,hitPoint.x,hitPoint.z,t,Math.min(.45,t.stroke*.59));
+ if(r.volume<=1e-6){if(metalContact)sound.play(0,true);return false}state.volume+=r.volume;state.credits+=r.volume*CREDIT_RATE;dirty=true;for(const k of r.changed)deepest=Math.max(deepest,initial[k]-state.height[k]);refreshTerrain(r.changed);spray(hitPoint);sound.play(state.tool,metalContact);return true}
+const clueV=new T.Vector3(7.4,.92,.42),projection=new T.Vector3();
+function updateClue(){projection.copy(clueV).project(camera);const clue=el('clue');if(overview||state.unlocked.length>0||projection.z>1||Math.abs(projection.x)>.85||Math.abs(projection.y)>.76){clue.style.display='none';return}clue.style.display='block';clue.style.left=((projection.x+1)/2*view.clientWidth)+'px';clue.style.top=((1-projection.y)/2*view.clientHeight)+'px'}
+for(let k=0;k<initial.length;k++)deepest=Math.max(deepest,initial[k]-state.height[k]);
+setViewTool(state.tool);resize();refreshHud();el('loading').hidden=true;
+let previous=performance.now(),hudAccum=0;
+function frame(now){const dt=Math.min(.14,(now-previous)/1000);previous=now;hudAccum+=dt;aimTimer+=dt;
+ move(dt);if(aimTimer>.13){findAim();aimTimer=0}
+ if(digHeld&&!overview){phase+=dt/TOOLS[state.tool].stroke;if(phase>=1){phase%=1;strokeHit=false;hasSoil=false}if(phase>=.43&&!strokeHit){strokeHit=true;hasSoil=excavate()}}
+ else{phase=0;strokeHit=false;hasSoil=false}
+ if(hudAccum>=.23){refreshHud();hudAccum=0}if(dirty&&now-lastSave>2500){save();lastSave=now}
+ if(lastToast&&now-lastToast>2700){el('toast').classList.remove('visible');lastToast=0}
+ updateClue();updateDust(dt);worker.position.set(state.player.x,heightAt(state.height,state.player.x,state.player.z),state.player.z);worker.rotation.y=-state.player.yaw;
+ renderer.autoClear=true;renderer.render(scene,camera);if(!overview){animateViewTool(phase,digHeld,walkPhase,hasSoil);renderer.autoClear=false;renderer.clearDepth();renderer.render(toolScene,toolCamera)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);

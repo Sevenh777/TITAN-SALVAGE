@@ -114,3 +114,13 @@ Múltiplos gigantes, mapa colossal completo, multiplayer, batalha, contratos, si
 - Definir posteriormente: nome comercial, estilo final e escala do titã, preços, número de melhorias, duração de cada fase, controles e forma de distribuição.
 
 **Decisão atual:** criar a base independente do projeto e testar o menor recorte jogável possível. Ainda não há implementação nem teste executado.
+
+## Decisão de direção — 28/12/2026, após o teste 01
+
+Pedro testou o primeiro protótipo; funcionou, porém a escavação foi rápida demais e não deu a sensação de tarefa colossal. A direção foi refinada:
+
+- O titã estará **em pé**, com um braço levantado. Inicialmente apenas a ponta de um dedo emerge. O jogador desce, revelando mão, antebraço, cabeça, ombro, tronco, pernas e pés. O resultado visual é uma mina profunda, com o titã no centro.
+- A experiência principal será **em primeira pessoa**. A escala precisa ser percebida da altura humana, com ferramenta animada e terra reagindo ao contato. A visão geral serve para contemplar a mina.
+- Os sons de escavação e de contato são parte da satisfação. Sem música obrigatória. Na fase de protótipo, efeitos procedurais discretos podem servir como referência; buscar gravações autorizadas de terra/metal para refinamento futuro.
+- A progressão tem de começar pequena e gradualmente aumentar, sem liberar ferramentas máximas em poucos segundos. O ganho visual, o som e a escala devem compensar o ritmo.
+- Protótipo 02: parcela 64 × 64, escavação vertical até cerca de 45 m e cinco ferramentas. Valores provisórios; testar feedback antes de balanceamento final.
