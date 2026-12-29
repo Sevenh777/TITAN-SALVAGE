@@ -16,7 +16,7 @@ function grainTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d'); const d = g.createImageData(256, 256);
   for (let i = 0; i < d.data.length; i += 4) {
-    const v = 215 + Math.random() * 40;
+    const v = 225 + Math.random() * 30;
     d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
   }
   g.putImageData(d, 0, 0);
@@ -34,7 +34,7 @@ export function createTerrain(scene) {
   const uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 22);
 
-  const dry = new THREE.Color('#e3b271'), damp = new THREE.Color('#9a6436'), tmp = new THREE.Color();
+  const dry = new THREE.Color('#edaf78'), damp = new THREE.Color('#ae5942'), tmp = new THREE.Color();
   const map = grainTexture();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 });
   // Onde o vento bate, a própria superfície ondula e escorre para a frente.
@@ -56,6 +56,13 @@ export function createTerrain(scene) {
       vec3 sw = sandWind(position.xz);
       transformed.y += sw.z * .045 * sin(sw.x * 15. - uTime * 17. + sandNoise(position.xz * 3.) * 6.);`);
     shader.fragmentShader = head + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      // Marcas do vento em escala real, atenuadas à distância.
+      float drift = vSand.y + .27*vSand.x + .18*sin(vSand.x*1.8+vSand.y*.7) + .37*sin(vSand.x*.61-vSand.y*.34);
+      float ridge = sin(drift*24.+1.7*sin(drift*3.4));
+      float veil = .5+.5*sin(vSand.x*1.9+vSand.y*1.2);
+      float detail = 1.-smoothstep(.035,.18,fwidth(drift));
+      diffuseColor.rgb *= 1.+(.055*ridge-.06*max(0.,-ridge)*max(0.,-ridge))*detail*(.32+.68*veil);
+      diffuseColor.rgb *= 1.+.044*sin(4.5*drift)+.03*sin(1.35*drift);
       vec3 fw = sandWind(vSand);
       if (fw.z > 0.) {
         float streaks = sandNoise(vec2(fw.y * 9., fw.x * 2.5 - uTime * 11.)) - .5;

@@ -214,7 +214,24 @@ export function createRobot(scene) {
   // Pista: a ponta de uma antena atravessa a duna (só visual, não bloqueia o caminho nem a escavação).
   const clue = new THREE.Group(); group.add(clue);
   const up = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, 10.25); m.castShadow = true; clue.add(m); };
-  up(cyl(.05, 3.1, 8), chrome, 1.55); up(new THREE.SphereGeometry(.13, 12, 8), glow, 3.15);
+  up(cyl(.105, 6.35, 12), frame, 3.1);
+  up(cyl(.17, .92), orange, 5.75);
+  up(cyl(.19, .12), ivory, 5.83);
+  up(cyl(.22, .16), frame, 6.21);
+  up(cyl(.17, .38), glow, 6.46);
+  up(cyl(.21, .08), chrome, 6.69);
+  const halo = document.createElement('canvas'); halo.width=halo.height=64;
+  const paint=halo.getContext('2d'), fade=paint.createRadialGradient(32,32,0,32,32,32);
+  fade.addColorStop(0,'#baffff');fade.addColorStop(.24,'#44faff88');fade.addColorStop(1,'#22bbee00');
+  paint.fillStyle=fade;paint.fillRect(0,0,64,64);
+  const light = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(halo),blending:THREE.AdditiveBlending,depthWrite:false}));
+  light.position.set(0,6.48,10.25);clue.add(light);
+  let phase=0;
+  function signal(dt,heightAt) {
+    phase+=dt;light.scale.setScalar(1.7+.34*Math.sin(phase*2));
+    clue.position.y=Math.min(0,heightAt(0,10.25)-2.4);
+    clue.visible=crest.visible && clue.position.y>-3.4;
+  }
 
   const samples = [];
   for (let j = 1; j < N; j += 2) for (let i = 1; i < N; i += 2) {
@@ -238,5 +255,5 @@ export function createRobot(scene) {
       top[j * N + i] = hit ? hit.point.y : -Infinity;
     }
   }
-  return { revealed, raycast, topAt, retop, parts };
+  return { signal, revealed, raycast, topAt, retop, parts };
 }

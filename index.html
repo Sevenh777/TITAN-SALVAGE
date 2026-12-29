@@ -5,47 +5,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>TITAN Salvage - Escavação</title>
 <meta name="claude:search" content="Protótipo 3D em primeira pessoa de escavação relaxante no deserto. Cave a areia com a mão ou com a pá para revelar algo enorme enterrado.">
-<style>
-html,body{margin:0;height:100%;overflow:hidden;background:#d9a86c;font-family:system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none}
-canvas{display:block;touch-action:none}
-.box{position:fixed;background:rgba(40,22,10,.55);border-radius:12px;padding:8px 12px;font-size:14px}
-#hud{left:10px;top:10px;line-height:1.5}
-#shop{right:10px;top:10px}#shop[hidden]{display:none}#arrow{display:inline-block}#arrow[hidden]{display:none}
-#shop{display:flex;flex-direction:column;gap:6px}button[hidden]{display:none}#shop:not(:has(button:not([hidden]))){display:none}
-@media(max-width:520px){#shop{top:auto;right:10px;bottom:56px}}
-button{font:inherit;color:#2b1708;background:#ffd48a;border:0;border-radius:8px;padding:8px 12px}
-button:disabled{opacity:.45}
-#reset{position:fixed;right:10px;bottom:10px;background:rgba(255,255,255,.7);font-size:12px}
-#hint{left:50%;bottom:40px;transform:translateX(-50%);white-space:nowrap;transition:opacity .6s;pointer-events:none}
-#aim{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000a;pointer-events:none}
-#mode{position:fixed;right:10px;bottom:56px}#mode[hidden],#kit[hidden]{display:none}
-#work{position:fixed;left:50%;top:calc(50% + 24px);transform:translateX(-50%);color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
-#aim.working{background:conic-gradient(#48ecff var(--p),rgba(0,0,0,.25) 0);width:30px;height:30px;margin:-7px 0 0 -7px}
-#final{position:fixed;right:10px;bottom:100px;background:#48ecff;font-weight:700}#final[hidden]{display:none}
-#pilot{display:none}body.city #pilot{display:block}body.city :is(#hint,#hud,#shop,#mode,#work,#final,#aim,#reset){display:none}
-#pilot .box{left:10px;top:10px}#acts{position:fixed;right:16px;bottom:56px;display:flex;gap:10px}
-#acts button{width:72px;height:72px;border-radius:50%;font-weight:700}#leave{position:fixed;right:10px;top:10px;font-size:12px}
-#pilot.waking #acts{display:none}
-#aim::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
-#hint{margin-bottom:0}
-#rotate{position:fixed;inset:0;z-index:5;display:none;place-content:center;text-align:center;background:#3a2412;padding:32px;font-size:20px}#rotate span{font-size:56px}
-@media(orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
-#stick{position:fixed;left:24px;bottom:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.4);touch-action:none}
-#knob{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.65);pointer-events:none}
-</style>
+<link rel="stylesheet" href="./src/hud.css">
 </head>
 <body>
-<div id="rotate"><span>⟳</span><p>Vire o celular para jogar em paisagem</p></div>
-<div id="hud" class="box"><div>Créditos: <b id="credits">0</b></div><div>Ferramenta: <b id="tool">Mão</b></div><div>Revelado: <b id="pct">0%</b></div><div><span id="arrow">↑</span> <span id="dist"></span></div></div>
-<div id="shop" class="box"><button id="buy" disabled>Comprar pá · 30</button> <button id="kit" hidden></button><button id="bot" hidden></button></div>
+<div id="loading" role="status">
+  <div class="sunrise"></div><h1>TITAN <span>SALVAGE</span></h1>
+  <div id="loadText">Preparando o deserto…</div>
+</div>
+<script>
+  function loadError(){
+    const text=document.getElementById('loadText');
+    if(text)text.textContent='Falha ao abrir. Confira a conexão e o suporte a WebGL 2 e tente novamente.';
+  }
+  window.addEventListener('error',loadError);
+</script>
+<div id="rotate"><span>⟳</span>Vire o celular para jogar em paisagem</div>
+<div id="hud">
+  <div class="status glass">
+    <div class="money" title="Créditos"><svg viewBox="0 0 24 24"><path fill="#ffc36f" stroke="none" d="M12 1 22 6.6v10.8L12 23 2 17.4V6.6Z"/><path stroke="#724329" d="M15 8h-5l-2 4 2 4h5"/></svg><b id="credits">0</b></div>
+    <div class="progress"><div>Revelado <b id="pct">0%</b></div><div class="track"><i id="fill"></i></div></div>
+  </div>
+  <div id="nav" class="glass"><svg id="arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 20 21 12 17 4 21Z"/></svg><span id="dist"></span></div>
+  <div id="equipment" class="glass"><svg viewBox="0 0 24 24"><path id="glyph"/></svg><b id="tool">Mão</b></div>
+</div>
+<button id="menu" class="glass" aria-label="Áudio e opções" title="Áudio e opções" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button>
+<dialog id="options" class="glass">
+  <header><strong>Áudio e opções</strong><button id="close" aria-label="Fechar">×</button></header>
+  <label>Música <input id="music" type="range" min="0" max="100" value="32"></label>
+  <label>Ambiente <input id="air" type="range" min="0" max="100" value="50"></label>
+  <label>Efeitos <input id="fx" type="range" min="0" max="100" value="65"></label>
+  <label>Silenciar tudo <input type="checkbox" id="mute"></label>
+  <label>Reduzir movimento <input type="checkbox" id="gentle"></label>
+  <button id="reset">Recomeçar</button>
+</dialog>
+<div id="shop" class="glass" hidden><strong>Oficina</strong><button id="buy" disabled></button><button id="kit" hidden></button><button id="bot" hidden></button></div>
 <button id="mode" hidden></button><div id="work"></div>
 <button id="final" hidden>Montar o seu TITAN</button>
-<div id="pilot"><div class="box">Cidade destruída: <b id="wreck">0%</b></div><div id="acts"><button data-act="punch">Soco</button><button data-act="jump">Salto</button><button data-act="beam">Raio</button></div><button id="leave">Voltar ao deserto</button></div>
-<div id="hint" class="box">Toque para cavar a duna · a oficina fica atrás de você</div>
-<div id="aim"></div>
-<div id="stick"><div id="knob"></div></div>
-<button id="reset">Recomeçar</button>
+<div id="pilot"><div class="glass">Cidade destruída <b id="wreck">0%</b></div><div id="acts"><button data-act="punch">Soco</button><button data-act="jump">Salto</button><button data-act="beam">Raio</button></div><button id="leave" class="glass">Voltar ao deserto</button></div>
+<div id="hint" class="glass" role="status">Toque para cavar · Arraste para olhar</div>
+<div id="gain"></div><div id="aim"></div><div id="stick"><div id="knob"></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/main.js" onerror="loadError()"></script>
 </body>
 </html>

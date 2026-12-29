@@ -1,4 +1,4 @@
-// Grãos, poeira e sons.
+// Grãos e poeira.
 import * as THREE from 'three';
 
 export function createParticles(scene, heightAt, colorAt) {
@@ -11,17 +11,18 @@ export function createParticles(scene, heightAt, colorAt) {
   const uniforms = { light: { value: new THREE.Color(1, 1, 1) }, scale: { value: 600 } };
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     uniforms,
-    vertexShader: 'attribute float size;attribute vec3 color;uniform float scale;varying vec3 c;void main(){c=color;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=size>0.?max(1.5,size*scale/-mv.z):0.;}',
+    vertexShader: 'attribute float size;attribute vec3 color;uniform float scale;varying vec3 c;void main(){c=color;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=size>0.?max(1.,size*scale/-mv.z):0.;}',
     fragmentShader: 'uniform vec3 light;varying vec3 c;void main(){vec2 p=gl_PointCoord-.5;if(dot(p,p)>.25)discard;gl_FragColor=vec4(c*light*(1.1-p.y*.5),1.);\n#include <colorspace_fragment>\n}',
   }));
   points.frustumCulled = false; scene.add(points);
   const palette = ['#f0c488', '#d9a362', '#b97f45', '#fbe0b0', '#8f5c30'].map(c => new THREE.Color(c));
   const P = Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, s: 0, to: null }));
-  let next = 0;
+  let next = 0, remaining = 0;
   const rnd = () => Math.random() - .5;
   function spawn() {
+    remaining = 1.6;
     const i = next = (next + 1) % MAX, g = P[i], c = palette[Math.random() * palette.length | 0];
-    col.set([c.r, c.g, c.b], i * 3); g.s = .009 + Math.random() * Math.random() * .022; g.to = null; g.wind = null;
+    col.set([c.r, c.g, c.b], i * 3); g.s = .005 + Math.random() * Math.random() * .014; g.to = null; g.wind = null;
     return g;
   }
   function emit(at, vel, spread, count) {
@@ -100,7 +101,7 @@ export function createParticles(scene, heightAt, colorAt) {
     bits.instanceColor.needsUpdate = true; live = 3;
   }
   function updateBits(dt) {
-    if (live <= 0) return;
+    bits.visible = live > 0; if (live <= 0) return;
     live -= dt;
     for (let i = 0; i < BITS; i++) {
       const g = B[i];
@@ -134,6 +135,9 @@ export function createParticles(scene, heightAt, colorAt) {
 
   const d = new THREE.Vector3();
   function updateGrains(dt) {
+    points.visible = remaining > 0;
+    if(!points.visible) return;
+    remaining -= dt;
     for (let i = 0; i < MAX; i++) {
       const g = P[i];
       if (g.life <= 0) { size[i] = 0; continue; }
@@ -141,7 +145,8 @@ export function createParticles(scene, heightAt, colorAt) {
       if (g.to) {
         d.copy(g.to).sub(g.p); const l = d.length();
         if (l < .12) { g.life = 0; size[i] = 0; continue; }
-        g.v.multiplyScalar(Math.exp(-dt * 4)).addScaledVector(d, dt * 22 / Math.max(.4, l));
+        g.v.multiplyScalar(Math.exp(-dt * 5)).addScaledVector(d, dt * 25 / Math.max(.32, l));
+        g.v.x += d.z*dt*7; g.v.z -= d.x*dt*7; g.v.y += dt*3*Math.min(1,l);
         g.p.addScaledVector(g.v, dt);
       } else if (g.wind) {
         g.v.addScaledVector(g.wind, dt); g.v.y -= 8 * dt;
@@ -206,75 +211,4 @@ export function createParticles(scene, heightAt, colorAt) {
   const tint = color => { uniforms.light.value.copy(color); for (const d of puffs) d.s.material.color.copy(color); };
   const resize = h => uniforms.scale.value = h;
   return { emit, suck, blow, spray, wind, cloud, dust, update, tint, resize };
-}
-
-export function createSound() {
-  let ctx, buf;
-  function unlock() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    ctx = new A(); buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  function sand(dur = .35, freq = 1400, vol = .18) {
-    if (!ctx) return;
-    const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = buf; f.type = 'bandpass'; f.Q.value = .8;
-    f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * .5, t + dur);
-    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + .04); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-    s.connect(f).connect(g).connect(ctx.destination); s.start(t, Math.random() * .5, dur);
-  }
-  function clank() {
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    for (const f of [420, 1130, 1870]) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f; g.gain.setValueAtTime(.07, t); g.gain.exponentialRampToValueAtTime(.001, t + .5);
-      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .5);
-    }
-  }
-  // Ruído contínuo do aspirador.
-  let hum;
-  function vacuum(on) {
-    if (!ctx) return;
-    if (!hum) {
-      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = buf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 1100; g.gain.value = 0;
-      s.connect(f).connect(g).connect(ctx.destination); s.start(); hum = g;
-    }
-    hum.gain.setTargetAtTime(on ? .12 : 0, ctx.currentTime, .08);
-  }
-  // Soprador: vento mais agudo e forte que o aspirador.
-  let wind;
-  function blower(on) {
-    if (!ctx) return;
-    if (!wind) {
-      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = buf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .5; g.gain.value = 0;
-      s.connect(f).connect(g).connect(ctx.destination); s.start(); wind = g;
-    }
-    wind.gain.setTargetAtTime(on ? .28 : 0, ctx.currentTime, .12);
-  }
-  // Motor das ferramentas elétricas: tom e volume por ferramenta.
-  let drive;
-  function motor(freq) {
-    if (!ctx) return;
-    if (!drive) {
-      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = 0;
-      o.connect(f).connect(g).connect(ctx.destination); o.start(); drive = { o, g };
-    }
-    if (freq) drive.o.frequency.setTargetAtTime(freq * (.97 + Math.random() * .06), ctx.currentTime, .03);
-    drive.g.gain.setTargetAtTime(freq ? .05 : 0, ctx.currentTime, .05);
-  }
-  // Estrondo grave: passos, golpes e prédios caindo.
-  function boom(power = 1) {
-    if (!ctx) return;
-    const len = ctx.sampleRate * .7 | 0, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = b; f.type = 'lowpass'; f.frequency.value = 180 + 200 * power; g.gain.value = .5 * power;
-    s.connect(f).connect(g).connect(ctx.destination); s.start();
-  }
-  return { unlock, sand, clank, vacuum, blower, motor, boom };
 }

@@ -1,7 +1,10 @@
+import { reflections } from './detail.js';
+import { horizon } from './horizon.js';
 import * as THREE from 'three';
 import { createTerrain } from './terrain.js';
 import { createRobot } from './robot.js';
-import { createParticles, createSound } from './effects.js';
+import { createSound } from './audio.js';
+import { createParticles } from './effects.js';
 import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
@@ -9,7 +12,7 @@ import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.12.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.13.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -36,26 +39,50 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 const sky = createSky(scene, { shadowSize: coarse ? 1024 : 2048 });
 // Reflexo simples do céu para o metal.
-const env = new THREE.Scene(); env.background = new THREE.Color('#c9b7a0');
-env.add(new THREE.HemisphereLight('#9fc4ff', '#7a4a28', 3));
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env).texture;
+scene.environment = reflections();
 
 const terrain = createTerrain(scene);
+const landscape = horizon(scene,terrain);
 const robot = createRobot(scene);
 createWorkshop(scene);
 const particles = createParticles(scene, terrain.heightAt, terrain.colorAt);
 const sound = createSound();
+const options = $('options');
+$('menu').onclick = () => {
+  fingers.clear(); stopStick(); sound.motor(0); sound.vacuum(false); sound.blower(false);
+  for (const k in keys) keys[k] = false;
+  options.showModal();
+};
+$('close').onclick = () => options.close();
+options.onclose = () => { armed = 0; $('reset').textContent = 'Recomeçar'; $('menu').blur(); };
+if (!coarse) $('hint').textContent = 'Clique para cavar · Arraste para olhar · WASD para andar';
+const glyphs = {
+  hand:'M7 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-12 5l-5-7q0-3 3-1l2 2Z',
+  shovel:'M5 12l7 7q-3 4-10 3 0-7 3-10Zm4 3L19 5m-2-2 4 4 1-5Z',
+  vacuum:'M3 19h12l-3-4H6Zm6-4V7a5 5 0 0 1 10 0v10h2',
+  blower:'M2 9h12a3 3 0 1 0-3-3M4 13h15a2 2 0 1 0-2-2M2 17h10a2 2 0 1 1-2 2',
+  excavator:'M4 16h11a3 3 0 0 1 0 6H4a3 3 0 0 1 0-6ZM4 16V8h6v8m0-6 6-7 4 9m2 1h-5l4-4',
+  kit:'M13 8a6 6 0 0 1 7-6l-4 4 3 3 4-4a6 6 0 0 1-8 7L6 21a2.5 2.5 0 0 1-4-4Z'
+};
 
-const START = { x: 0, z: 16.5, yaw: 0, pitch: -.45 }, WORLD = 3; // versão do terreno salvo
+const START = { x: 0, z: 18.55, yaw: 0, pitch: -.24 }, WORLD = 3; // versão do terreno salvo
 const player = { ...START };
 const state = { credits: 0, step: 0, bots: 0 };
-let kickAmount = 0, revealed = 0;
+let kickAmount = 0, revealed = 0, collected = 0;
+function showGain() {
+  if(collected >= 1 && !sound.gentle) {
+    const el=$('gain');
+    el.textContent='+'+Math.floor(collected);
+    el.animate([{opacity:0,transform:'translateY(0)'},{opacity:1,offset:.18},{opacity:0,transform:'translateY(-26px)'}],{duration:950});
+  }
+  collected=0;
+}
 
 const rig = createRig(scene, camera, {
   terrain, robot, particles, sound,
   kick: a => kickAmount = a,
-  onRemoved: v => { state.credits += v * 10; hud(); },
-  onDone: () => { revealed = robot.revealed(terrain.heightAt); hud(); save(); },
+  onRemoved: v => { collected += Math.floor(state.credits+v*10)-Math.floor(state.credits); state.credits += v * 10; hud(); },
+  onDone: () => { showGain(); revealed = robot.revealed(terrain.heightAt); hud(); save(); },
 });
 let botDug = false;
 const bots = createBots(scene, { terrain, robot, particles, onRemoved: v => { if (v > 0) { state.credits += v * 10; botDug = true; hud(); } } });
@@ -72,7 +99,7 @@ const dismantle = createDismantle(scene, camera, { terrain, robot, sound, hint,
     hud(); save();
   },
 });
-const city = createCity(renderer, robot.parts, sound, () => { document.body.classList.remove('city'); rig.stow(false); hud(); });
+const city = createCity(renderer, scene.environment, robot.parts, sound, () => { document.body.classList.remove('city'); rig.stow(false); hud(); });
 function goCity(assemble) {
   if (dismantling) setMode(false);
   rig.stow(true); sound.motor(0);
@@ -92,18 +119,27 @@ function guide() {
   $('shop').hidden = !near;
   $('arrow').style.transform = `rotate(${Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos)}rad)`;
   $('arrow').hidden = near;
-  $('dist').textContent = near ? 'Você está na oficina' : `Oficina a ${Math.round(distance())} m` + (affordable() ? ' · dá para melhorar!' : '');
+  $('nav').classList.toggle('available', !!affordable() && !dismantling);
+  let destination = near ? 'Na oficina' : `Oficina · ${Math.round(distance())} m`;
   // Desmontando com a ferramenta certa, a seta aponta a peça da vez.
   const t = dismantling && dismantle.ready && dismantle.nearest(player.x, player.z);
   if (t) {
     const tx = t.pos.x - player.x, tz = t.pos.z - player.z;
     $('arrow').hidden = false; $('arrow').style.transform = `rotate(${Math.atan2(tx * cos - tz * sin, -tx * sin - tz * cos)}rad)`;
-    $('dist').textContent = `${t.label} a ${Math.round(t.distance)} m`;
+    destination = `${t.label} a ${Math.round(t.distance)} m`;
   }
+  if ($('dist').textContent !== destination) $('dist').textContent = destination;
 }
 function hud() {
-  $('credits').textContent = Math.floor(state.credits);
-  $('tool').textContent = TOOLS[rig.tool].name + (rig.tool !== 'hand' ? ` · nível ${STEPS[state.step].lv}` : '');
+  const balance = Math.floor(state.credits).toLocaleString('pt-BR');
+  if ($('credits').textContent !== balance) {
+    $('credits').textContent = balance;
+    if (!sound.gentle && !$('credits').getAnimations().length)
+      $('credits').animate([{color:'#ffcb78',transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:330});
+  }
+  $('glyph').setAttribute('d', glyphs[dismantling ? 'kit' : rig.tool]);
+  $('fill').style.width = 100 * revealed + '%';
+  $('tool').textContent = TOOLS[rig.tool].name + (rig.tool !== 'hand' || state.step > 0 ? ` · nível ${STEPS[state.step].lv}` : '');
   $('pct').textContent = Math.round(revealed * 100) + '%';
   const next = STEPS[state.step + 1];
   $('buy').hidden = !next;
@@ -195,7 +231,12 @@ addEventListener('blur', () => fingers.clear());
 document.addEventListener('visibilitychange', () => fingers.clear());
 
 const keys = {};
-addEventListener('keydown', e => keys[e.code] = true);
+addEventListener('keydown', e => {
+  if (options.open) return;
+  if (e.code === 'Escape') return $('menu').click();
+  if (e.code === 'Space') e.preventDefault();
+  keys[e.code] = true;
+});
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -214,30 +255,30 @@ $('stick').addEventListener('pointerup', stopStick); $('stick').addEventListener
 $('buy').addEventListener('click', () => {
   const next = STEPS[state.step + 1];
   if (!next || !nearShop() || state.credits < next.price || rig.busy) return;
-  state.credits -= next.price; state.step++; rig.setTool(next.tool, next.lv); hud(); save();
+  sound.release(1); state.credits -= next.price; state.step++; rig.setTool(next.tool, next.lv); hud(); save();
   hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Segure para cavar sem parar', vacuum: 'Segure para aspirar', blower: 'Segure para soprar a areia para longe', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
 });
 $('mode').addEventListener('click', () => { setMode(!dismantling); hint(dismantling ? 'Mire num ponto azul e segure' : 'Ferramenta de escavar de volta'); });
 $('kit').addEventListener('click', () => {
   const kit = dismantle.nextKit;
   if (!kit || !nearShop() || state.credits < kit.price) return;
-  state.credits -= kit.price; dismantle.upgrade(); hud(); save(); hint(`${kit.name} comprada`);
+  sound.release(1); state.credits -= kit.price; dismantle.upgrade(); hud(); save(); hint(`${kit.name} comprada`);
 });
 $('final').addEventListener('click', () => goCity(true));
 $('bot').addEventListener('click', () => {
   if (!nearShop() || state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
-  state.credits -= botPrice(state.bots); state.bots++; bots.setCount(state.bots); hud(); save(); hint('O robô cava sozinho');
+  sound.release(1); state.credits -= botPrice(state.bots); state.bots++; bots.setCount(state.bots); hud(); save(); hint('O robô cava sozinho');
 });
 let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
-  setMode(false); dismantle.load(); terrain.reset(); Object.assign(state, { credits: 0, step: 0, bots: 0 }); bots.setCount(0); Object.assign(player, START);
-  rig.setTool('hand'); sky.setTime(.36); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
+  options.close(); collected=0; setMode(false); dismantle.load(); terrain.reset(); Object.assign(state, { credits: 0, step: 0, bots: 0 }); bots.setCount(0); Object.assign(player, START);
+  rig.setTool('hand'); sky.setTime(.319); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
 });
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 1 ? 78 : 68; camera.updateProjectionMatrix();
+  camera.fov = camera.aspect < 1 ? 78 : 76; camera.updateProjectionMatrix();
   particles.resize(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
 }
 addEventListener('resize', resize); resize();
@@ -250,11 +291,18 @@ load();
 revealed = robot.revealed(terrain.heightAt);
 hud(); if (TEST === 'final') goCity(true);
 if (TEST === 'desmonte') { setMode(true); hint('Mire num ponto azul e segure · a oficina fica atrás da cabeça'); }
-hintTimer = setTimeout(() => $('hint').style.opacity = 0, 6000);
+function ready() {
+  const loading=$('loading');
+  if(!loading || loading.classList.contains('ready')) return;
+  loading.classList.add('ready');
+  setTimeout(()=>loading.remove(),500);
+  if (!hintTimer) hintTimer=setTimeout(()=>$('hint').style.opacity=0,6000);
+}
 
 let eye = terrain.heightAt(player.x, player.z) + 1.65, walk = 0;
 const clock = new THREE.Clock();
 function frame(dt) {
+  if (options.open || document.hidden) return;
   if (city.active) {
     const mf = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
     const ms = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
@@ -267,13 +315,15 @@ function frame(dt) {
   player.x = Math.min(22, Math.max(-22, player.x + (-sin * f + cos * s) * speed));
   player.z = Math.min(36, Math.max(-22, player.z + (-cos * f - sin * s) * speed));
   if (f || s) walk += dt * 9;
-  let ground = Math.max(terrain.heightAt(player.x, player.z), robot.topAt(player.x, player.z));
+  const sand = terrain.heightAt(player.x, player.z), steel = robot.topAt(player.x, player.z);
+  let ground = Math.max(sand, steel);
+  sound.walk(dt, !!(f || s), steel > sand);
   // Na desmontagem, um andaime imaginário põe a visão acima da peça da vez.
   const t = dismantling && dismantle.nearest(player.x, player.z);
   if (t && t.distance < 3.5) ground = Math.max(ground, t.pos.y - .1);
   eye += (ground + 1.65 - eye) * Math.min(1, dt * 8);
-  kickAmount *= Math.exp(-dt * 9);
-  camera.position.set(player.x, eye + Math.sin(walk) * .025 - kickAmount * .035, player.z);
+  kickAmount = sound.gentle ? 0 : kickAmount * Math.exp(-dt * 9);
+  camera.position.set(player.x, eye + (sound.gentle ? 0 : Math.sin(walk) * .025) - kickAmount * .035, player.z);
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);
   camera.updateMatrixWorld();
   guide();
@@ -283,10 +333,10 @@ function frame(dt) {
     if (held && TOOLS[rig.tool].hold) { held.digging = true; digAim(); }
     if (keys.Space) digAim();
   }
-  sky.update(dt); sky.follow(player.x, player.z); particles.tint(sky.daylight);
+  landscape(sound.gentle ? 0 : dt); robot.signal(dt, terrain.heightAt); sky.update(dt); sky.follow(player.x, player.z); particles.tint(sky.daylight);
   rig.update(dt); dismantle.update(dt, !!held || !!keys.Space); bots.update(dt); terrain.update(); terrain.animate(dt); particles.update(dt);
   renderer.render(scene, camera);
 }
-renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), .05)));
+renderer.setAnimationLoop(() => { frame(Math.min(clock.getDelta(), .05)); ready(); });
 addEventListener('pagehide', save);
 window.__game = { camera, city, goCity, dismantle, setMode, version: VERSION, bots, hud, sky, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };

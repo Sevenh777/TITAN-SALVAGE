@@ -1,3 +1,4 @@
+import { batchParts } from './detail.js';
 // Oficina no deserto, fora da duna: é preciso andar até ela para melhorar os equipamentos.
 import * as THREE from 'three';
 
@@ -36,5 +37,26 @@ export function createWorkshop(scene) {
   add(box(1.5, .8, .04), orange, 5.1, 11.4, 1.5);
   add(new THREE.SphereGeometry(.32, 16, 10), lamp, 4.3, 12.2, 1.5);
   const light = new THREE.PointLight('#ffc766', 6, 14, 1.6); light.position.set(0, 2.3, -.5); g.add(light);
+  // Letreiro pintado, iluminação sob o beiral e armário de peças.
+  const sign=document.createElement('canvas');sign.width=768;sign.height=128;
+  const paint=sign.getContext('2d');
+  paint.fillStyle='#182f3a';paint.fillRect(0,0,768,128);
+  paint.fillStyle='#ffba55';
+  for(const x of [32,87,142,560,615,670]){
+    paint.beginPath();paint.moveTo(x,104);paint.lineTo(x+36,104);paint.lineTo(x+72,24);paint.lineTo(x+36,24);paint.fill();
+  }
+  paint.fillStyle='#fff0d1';paint.font='bold 72px sans-serif';paint.textAlign='center';paint.fillText('OFICINA',384,90);
+  const texture=new THREE.CanvasTexture(sign);texture.colorSpace=THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(4.4,.73),new THREE.MeshBasicMaterial({map:texture}),0,2.98,-2.71,0,Math.PI);
+  add(box(4.48,.79,.12),dark,0,2.98,-2.64);
+  for(const x of [-3.5,3.5]){
+    add(box(.35,.48,.35),dark,x,.26,-2.3);
+    for(let k=0;k<3;k++) add(cyl(.116,.1),orange,x,.7+k*.23,-2.3);
+    add(box(1.3,.055,.09),lamp,x*.62,2.6,-2.38);
+  }
+  add(box(1.49,.79,.8),teal,-1.08,.49,1.61);
+  for(let i=0;i<4;i++)add(box(1.28,.045,.06),steel,-1.08,.21+.18*i,1.19);
+  for(let i=0;i<6;i++)add(box(.46,.012,.09),orange,-2.6+i*1.04,.09,-2.24);
+  batchParts(g);
   return g;
 }

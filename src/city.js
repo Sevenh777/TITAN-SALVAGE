@@ -4,39 +4,134 @@ import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ASSEMBLY = 9; // segundos
 
-function windows(wall) {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
-  const g = c.getContext('2d'); g.fillStyle = wall; g.fillRect(0, 0, 64, 128);
-  for (let y = 6; y < 124; y += 12) for (let x = 6; x < 60; x += 14) { g.fillStyle = Math.random() < .25 ? '#ffd48a' : '#26394a'; g.fillRect(x, y, 8, 7); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+function texture(w,h,paint) {
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  paint(c.getContext('2d'));
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  return t;
 }
 
-export function createCity(renderer, parts, sound, onLeave) {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#8fb4d8'); scene.fog = new THREE.Fog('#8fb4d8', 110, 300);
+function windows(wall,style) {
+  return texture(128,256,g=>{
+    g.fillStyle=wall;g.fillRect(0,0,128,256);
+    for(let y=12;y<239;y+=19){
+      g.fillStyle='#263648';g.fillRect(5,y,118,15);
+      for(let x=7;x<117;x+=15){
+        g.fillStyle=Math.random()<.22?'#ffc88a':y<85?'#7992a1':'#40546b';
+        g.fillRect(x,y+1,13,10);
+        if(style%2){g.fillStyle=wall;g.fillRect(x+12,y,3,16);}
+      }
+    }
+    g.fillStyle='#162435';g.fillRect(0,0,128,7);g.fillRect(0,239,128,17);
+    g.fillStyle=style%2?'#ffd491':'#9be7ff';g.fillRect(0,5,128,2);
+    for(let i=0;i<5;i++)g.fillRect(6+i*24,243,16,10);
+  });
+}
+
+function avenue() {
+  const map=texture(512,512,g=>{
+    g.fillStyle='#384457';g.fillRect(0,0,512,512);
+    g.fillStyle='#a99f91';g.fillRect(80,80,352,352);
+    g.fillStyle='#726e70';g.fillRect(91,91,330,330);
+    g.fillStyle='#485162';g.fillRect(107,107,298,298);
+    for(let i=0;i<4;i++){
+      g.fillStyle='#e7c68b';g.fillRect(0,86,3,340);
+      g.fillStyle='#d6d6c9';g.fillRect(67,86,3,340);
+      for(let j=0;j<6;j++)g.fillRect(34,112+j*53,3,24);
+      for(let j=0;j<9;j++)g.fillRect(j*16-67,91,9,25);
+      g.translate(512,0);g.rotate(Math.PI/2);
+    }
+  });
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(33,33);return map;
+}
+
+function backpack(chest) {
+  const armor=new THREE.MeshStandardMaterial({color:'#487285',metalness:.66,roughness:.38});
+  const energy=new THREE.MeshBasicMaterial({color:'#54faff'});
+  const copper=new THREE.MeshStandardMaterial({color:'#ee7739',metalness:.34});
+  function attach(geo,mat,x,y,z) {
+    const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);chest.add(m);return m;
+  }
+  for(const side of [-1,1]){
+    attach(new THREE.BoxGeometry(1.4,.7,3.4),armor,side*2,-4,5);
+    for(let i=0;i<4;i++)attach(new THREE.BoxGeometry(.93,.16,.14),i===0?energy:copper,side*2,-4.37,6-i*.58);
+  }
+  attach(new THREE.CylinderGeometry(1.32,1.32,.44,12),armor,0,-4,5);
+  for(const r of [.54,1])attach(new THREE.TorusGeometry(r,.11,8,32),energy,0,-4.26,5).rotation.x=Math.PI/2;
+  attach(new THREE.CylinderGeometry(.31,.31,.14,8),copper,0,-4.29,5);
+}
+
+export function createCity(renderer, environment, parts, sound, onLeave) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#efb692'); scene.fog = new THREE.Fog('#efb692', 60, 220);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(450,32,16),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,
+    vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 dir;void main(){
+      vec3 d=normalize(dir);float a=max(0.,dot(d,normalize(vec3(-.46,.15,-1.))));
+      vec3 c=mix(vec3(.87,.45,.27),vec3(.095,.17,.43),smoothstep(-.03,.32,d.y));
+      c+=vec3(1.,.78,.43)*(3.*smoothstep(.996,.9965,a)+pow(a,30.)*.55);
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+  }));
+  scene.add(dome);
   const camera = new THREE.PerspectiveCamera(62, 1, .5, 600);
-  scene.add(new THREE.HemisphereLight('#cfe4ff', '#5a4c40', 1.5));
-  const sun = new THREE.DirectionalLight('#ffe6c0', 2.2); sun.position.set(50, 80, 30); scene.add(sun);
+  scene.add(new THREE.HemisphereLight('#b5cbff', '#977675', 1.72));
+  const sun = new THREE.DirectionalLight('#ffc192', 2.45); sun.position.set(-68,80,-65);scene.add(sun);
+  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+  Object.assign(sun.shadow.camera,{left:-68,right:68,top:68,bottom:-68,far:254});
+  sun.shadow.normalBias=.14;sun.shadow.bias=-.0004;scene.add(sun.target);
   // Reflexo do céu, para o metal não ficar preto.
-  const env = new THREE.Scene(); env.background = new THREE.Color('#b9cde2');
-  env.add(new THREE.HemisphereLight('#dcebff', '#8a6a4c', 3));
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env).texture;
+  scene.environment = environment;
   const std = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: .8, ...extra });
   const flat = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); scene.add(m); return m; };
-  flat(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), std('#6b6f72'), 0, 0, 0);
-  for (let i = -112; i <= 112; i += 16) {
-    flat(new THREE.PlaneGeometry(5, 232).rotateX(-Math.PI / 2), std('#34373b'), i + 8, .03, 0);
-    flat(new THREE.PlaneGeometry(232, 5).rotateX(-Math.PI / 2), std('#34373b'), 0, .04, i + 8);
-  }
+  flat(new THREE.PlaneGeometry(528,528).rotateX(-Math.PI/2),std('#ffffff',{map:avenue()}),0,0,0).receiveShadow=true;
+  // Anéis da plataforma e sinalização de pouso.
+  const landing=texture(512,512,g=>{
+    g.fillStyle='#485263';g.fillRect(0,0,512,512);g.translate(256,256);
+    for(const r of [64,110,118,195,220,248]){
+      g.strokeStyle=r===195?'#f3b169':'#849099';g.lineWidth=r===195?6:2;
+      g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();
+    }
+    for(let i=0;i<48;i++){
+      g.fillStyle=i%6?'#96a4ad':'#a0eeee';g.fillRect(-2,221,4,i%6?10:24);
+      g.rotate(Math.PI/24);
+    }
+  });
+  flat(new THREE.CircleGeometry(21,64).rotateX(-Math.PI/2),std('#fff',{map:landing}),0,.045,0).receiveShadow=true;
 
-  // Prédios.
-  const skins = ['#b7a58e', '#8d9aa6', '#a4695a', '#c9c2b4', '#6f8a86'].map(w => std('#ffffff', { map: windows(w) }));
-  const roof = std('#55585c'), cube = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), buildings = [];
-  for (let x = -96; x <= 96; x += 16) for (let z = -96; z <= 96; z += 16) {
-    if (Math.abs(x) < 40 && Math.abs(z) < 40) continue; // praça onde o gigante desperta
-    const m = new THREE.Mesh(cube, null), skin = skins[Math.random() * skins.length | 0];
-    m.material = [skin, skin, roof, roof, skin, skin];
-    m.scale.set(6 + Math.random() * 4, 5 + Math.random() ** 2 * 18, 6 + Math.random() * 4); m.position.set(x, 0, z); scene.add(m);
-    buildings.push({ m, height: m.scale.y, fall: 0 });
+  // Cada conjunto de fachadas compartilha a geometria e o material.
+  const skins=['#b7a58e','#7794a2','#ac6451','#d8caba','#558184'].map((wall,i)=>{
+    const map=windows(wall,i);
+    const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),
+      std('#ffffff',{map,emissive:'#ffd9b2',emissiveMap:map,emissiveIntensity:.32}),144);
+    batch.count=0;batch.castShadow=batch.receiveShadow=true;batch.frustumCulled=false;scene.add(batch);
+    return batch;
+  });
+  function blocks(count,color) {
+    const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),std(color),count);
+    mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);return mesh;
+  }
+  const buildings=[],roof=blocks(144,'#343e50'),vents=blocks(144,'#8a8f98'),aux=new THREE.Matrix4();
+  function place(b) {
+    const {m,batch,slot,id}=b;
+    m.updateMatrix();batch.setMatrixAt(slot,m.matrix);batch.instanceMatrix.needsUpdate=true;
+    roof.setMatrixAt(id,aux.makeScale(1.04,.043,1.04).setPosition(0,1,0).premultiply(m.matrix));
+    vents.setMatrixAt(id,aux.makeScale(.47,.092,.44).setPosition(.1,1.064,-.08).premultiply(m.matrix));
+    roof.instanceMatrix.needsUpdate=vents.instanceMatrix.needsUpdate=true;
+  }
+  for(let x=-96;x<=96;x+=16)for(let z=-96;z<=96;z+=16){
+    if(Math.abs(x)<40 && Math.abs(z)<40) continue;
+    const m=new THREE.Object3D(),batch=skins[Math.random()*skins.length|0];
+    m.scale.set(6+Math.random()*4,5+Math.random()**2*18,6+Math.random()*4);m.position.set(x,0,z);
+    buildings.push({m,batch,slot:batch.count++,id:buildings.length,height:m.scale.y,fall:0});
+  }
+  const skyline=blocks(166,'#697286');
+  skyline.castShadow=false;
+  for(let i=0;i<skyline.count;i++){
+    const a=i*2.4,r=175+Math.random()*53,h=12+Math.random()**2*45;
+    skyline.setMatrixAt(i,aux.makeScale(8+Math.random()*14,h,13).setPosition(r*Math.cos(a),h/2,r*Math.sin(a)));
   }
 
   // Gigante: cópia das peças, de pé, com braços e pernas articulados.
@@ -57,7 +152,7 @@ export function createCity(renderer, parts, sound, onLeave) {
   function build() {
     if (built) return; built = true;
     for (const part of parts) {
-      const c = part.clone(); c.visible = true; (holders[part.name] || body).add(c);
+      const c = part.clone(); if(part.name==="peito")backpack(c); c.visible = true; (holders[part.name] || body).add(c);
       const home = c.position.clone(), a = flying.length * 2.4;
       flying.push({ c, home, from: home.clone().add(V(Math.cos(a) * 45, 20 + (flying.length % 5) * 8, Math.sin(a) * 30)), landed: false });
     }
@@ -67,6 +162,10 @@ export function createCity(renderer, parts, sound, onLeave) {
   const beamMat = new THREE.MeshBasicMaterial({ color: '#7ff4ff', transparent: true, opacity: .85 });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 90, 12).rotateX(Math.PI / 2).translate(0, 0, -45), beamMat); beam.visible = false; scene.add(beam);
 
+  const core=new THREE.Mesh(beam.geometry,new THREE.MeshBasicMaterial({color:'#efffff'}));core.scale.set(.39,.39,1);beam.add(core);
+  const burst=new THREE.Mesh(new THREE.RingGeometry(.9,1,56), new THREE.MeshBasicMaterial({color:'#94f6ff',transparent:true,depthWrite:false}));
+  burst.rotation.x=-Math.PI/2;burst.visible=false;scene.add(burst);
+  let wave=1;
   // Entulho e poeira.
   const rubble = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std('#8b857b'), 500), bits = [], dummy = new THREE.Object3D();
   rubble.frustumCulled = false; scene.add(rubble);
@@ -102,6 +201,9 @@ export function createCity(renderer, parts, sound, onLeave) {
   const pos = V(0, 0, 0), ahead = () => V(-Math.sin(yaw), 0, -Math.cos(yaw));
   function attack(kind) {
     if (!active || intro > 0 || act) return;
+    if(document.querySelector('dialog[open]'))return;
+    if(kind==='beam')sound.beam();
+    if(kind==='jump')sound.hydraulic();
     act = { kind, t: 0, hit: false };
   }
   for (const btn of document.querySelectorAll('#acts button')) btn.addEventListener('pointerdown', () => { sound.unlock(); attack(btn.dataset.act); });
@@ -109,8 +211,8 @@ export function createCity(renderer, parts, sound, onLeave) {
   addEventListener('keydown', e => { if (e.code === 'KeyJ') attack('punch'); if (e.code === 'KeyK') attack('jump'); if (e.code === 'KeyL') attack('beam'); });
 
   function reset() {
-    for (const b of buildings) { b.fall = 0; b.m.position.y = 0; b.m.rotation.set(0, 0, 0); b.m.scale.y = b.height; b.m.visible = true; }
-    wrecked = 0; wreck.textContent = '0%'; pos.set(0, 0, 0); yaw = 0; act = null; gait = 0;
+    for (const b of buildings) { b.fall = 0; b.m.position.y = 0; b.m.rotation.set(0, 0, 0); b.m.scale.y = b.height; b.m.visible = true; place(b); }
+    wrecked = 0; wreck.textContent = '0%'; pos.set(0, 0, 0); yaw = 0; act = null; gait = 0; wave=1; moving=shake=0;
   }
 
   function update(dt, forward, side) {
@@ -146,7 +248,7 @@ export function createCity(renderer, parts, sound, onLeave) {
       } else if (act.kind === 'jump') {
         const k = act.t / 1.3;
         lift = Math.sin(Math.min(1, k) * Math.PI) * 14; crouch = Math.sin(Math.min(1, k) * Math.PI);
-        if (k >= 1) { around(pos.x, pos.z, 24); sound.boom(1); shake = 2; for (let i = 0; i < 12; i++) puff(pos.x + Math.cos(i / 2) * 14, 1, pos.z + Math.sin(i / 2) * 14, 7); act = null; }
+        if (k >= 1) { wave=0;burst.position.set(pos.x,.2,pos.z); around(pos.x, pos.z, 24); sound.boom(1); shake = 2; for (let i = 0; i < 12; i++) puff(pos.x + Math.cos(i / 2) * 14, 1, pos.z + Math.sin(i / 2) * 14, 7); act = null; }
       } else {
         beam.visible = act.t > .35; beam.position.set(pos.x + d.x * 3, 23 + lift, pos.z + d.z * 3); beam.rotation.set(-.2, yaw, 0, 'YXZ');
         beam.scale.x = beam.scale.y = 1 + Math.sin(clock * 50) * .15;
@@ -168,6 +270,7 @@ export function createCity(renderer, parts, sound, onLeave) {
       b.fall = Math.min(1, b.fall + dt * .8);
       const k = b.fall * b.fall;
       b.m.scale.y = b.height * (1 - k * .9); b.m.rotation.set(b.tilt.x * k * .7, 0, b.tilt.z * k * .7);
+      place(b);
       if (Math.random() < dt * 8) puff(b.m.position.x + Math.random() * 6 - 3, 1.5, b.m.position.z + Math.random() * 6 - 3, 6);
     }
     bits.forEach((b, i) => {
@@ -180,13 +283,16 @@ export function createCity(renderer, parts, sound, onLeave) {
     for (const p of puffs) if (p.life > 0) {
       p.life -= dt * .7; p.m.scale.setScalar(p.size * (1.3 - p.life)); p.m.material.opacity = Math.max(0, p.life) * .55; p.m.visible = p.life > 0;
     }
-    shake *= Math.exp(-dt * 5);
+    wave=Math.min(1,wave+dt*1.4);
+    burst.visible=wave<1;burst.scale.setScalar(2+wave*28);burst.material.opacity=.67*(1-wave);
+    shake = sound.gentle ? 0 : shake*Math.exp(-dt*6);
+    sun.target.position.copy(pos);sun.position.set(pos.x-68,80,pos.z-65);
     const d = ahead(), j = () => (Math.random() - .5) * shake;
     if (intro > 0) { const a = -.7 + (ASSEMBLY - intro) * .12; camera.position.set(Math.sin(a) * 46, 30, -Math.cos(a) * 46); }
     // um pouco para o lado, para o gigante não tampar o que está à frente
     else camera.position.set(pos.x - d.x * 34 - d.z * 9 + j(), 37 + lift * .5 + j(), pos.z - d.z * 34 + d.x * 9 + j());
     camera.lookAt(pos.x + d.x * 10, 16 + lift * .5, pos.z + d.z * 10);
-    renderer.render(scene, camera);
+    dome.position.copy(camera.position);renderer.render(scene, camera);
   }
 
   return {
