@@ -9,3 +9,6 @@
 - **Correção:** o balão de dica bloqueava o toque na areia.
 - **Testado:** Chrome headless (WebGL por software): compra das ferramentas, aspirar segurando, robôs cavando e rendendo créditos, recarregar, save antigo, aviso em retrato; sem erros de console.
 - **Pendente:** celular físico, especialmente desempenho com grãos e 5 robôs. FPS não medido. O som do aspirador não foi ouvido.
+
+## 0.3.1
+Mira no centro: a ferramenta age onde a mira aponta; tocar ou segurar em qualquer lugar da tela. Testado em tela emulada em paisagem.

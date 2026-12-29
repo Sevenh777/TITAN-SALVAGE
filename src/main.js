@@ -6,7 +6,7 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.3.0', KEY = 'titan-salvage:p01';
+const VERSION = '0.3.1', KEY = 'titan-salvage:p01';
 // Escada de ferramentas (preços provisórios).
 const LADDER = ['hand', 'shovel', 'bigShovel', 'vacuum'], PRICES = [0, 30, 120, 350];
 const botPrice = n => Math.round(500 * 1.6 ** n);
@@ -91,7 +91,10 @@ function digAt(cx, cy) {
   rig.start(sandHit.point);
 }
 
-// Toque/mouse: toque curto cava, arrastar olha, segurar repete (com a pá).
+// A ferramenta age sempre onde a mira (centro da tela) aponta.
+const digAim = () => digAt(innerWidth / 2, innerHeight / 2);
+
+// Toque/mouse: toque curto em qualquer lugar cava, arrastar olha, segurar repete.
 let look = null;
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', ev => {
@@ -111,7 +114,7 @@ canvas.addEventListener('pointermove', ev => {
 });
 const release = ev => {
   if (look?.id !== ev.pointerId) return;
-  if (ev.type === 'pointerup' && !look.moved && !look.digging && performance.now() - look.at < 450) digAt(ev.clientX, ev.clientY);
+  if (ev.type === 'pointerup' && !look.moved && !look.digging && performance.now() - look.at < 450) digAim();
   look = null;
 };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
@@ -177,8 +180,8 @@ function frame(dt) {
   camera.position.set(player.x, eye + Math.sin(walk) * .025 - kickAmount * .035, player.z);
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);
   camera.updateMatrixWorld();
-  if (look && TOOLS[rig.tool].hold && (look.digging || (!look.moved && performance.now() - look.at > 250))) { look.digging = true; digAt(look.x, look.y); }
-  if (keys.Space) digAt(innerWidth / 2, innerHeight / 2);
+  if (look && TOOLS[rig.tool].hold && (look.digging || (!look.moved && performance.now() - look.at > 250))) { look.digging = true; digAim(); }
+  if (keys.Space) digAim();
   sky.update(dt); particles.tint(sky.daylight);
   rig.update(dt); bots.update(dt); terrain.update(); particles.update(dt);
   renderer.render(scene, camera);

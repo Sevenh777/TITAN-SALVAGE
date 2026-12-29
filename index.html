@@ -12,11 +12,14 @@ canvas{display:block;touch-action:none}
 #hud{left:10px;top:10px;line-height:1.5}
 #shop{right:10px;top:10px}
 #shop{display:flex;flex-direction:column;gap:6px}button[hidden]{display:none}#shop:not(:has(button:not([hidden]))){display:none}
-@media(max-width:520px){#shop{top:auto;right:10px;bottom:56px}#hint{bottom:165px}}
+@media(max-width:520px){#shop{top:auto;right:10px;bottom:56px}}
 button{font:inherit;color:#2b1708;background:#ffd48a;border:0;border-radius:8px;padding:8px 12px}
 button:disabled{opacity:.45}
 #reset{position:fixed;right:10px;bottom:10px;background:rgba(255,255,255,.7);font-size:12px}
-#hint{left:50%;bottom:150px;transform:translateX(-50%);white-space:nowrap;transition:opacity .6s;pointer-events:none}
+#hint{left:50%;bottom:40px;transform:translateX(-50%);white-space:nowrap;transition:opacity .6s;pointer-events:none}
+#aim{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000a;pointer-events:none}
+#aim::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
+#hint{margin-bottom:0}
 #rotate{position:fixed;inset:0;z-index:5;display:none;place-content:center;text-align:center;background:#3a2412;padding:32px;font-size:20px}#rotate span{font-size:56px}
 @media(orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
 #stick{position:fixed;left:24px;bottom:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.4);touch-action:none}
@@ -27,7 +30,8 @@ button:disabled{opacity:.45}
 <div id="rotate"><span>⟳</span><p>Vire o celular para jogar em paisagem</p></div>
 <div id="hud" class="box"><div>Créditos: <b id="credits">0</b></div><div>Ferramenta: <b id="tool">Mão</b></div><div>Revelado: <b id="pct">0%</b></div></div>
 <div id="shop" class="box"><button id="buy" disabled>Comprar pá · 30</button> <button id="bot" hidden></button></div>
-<div id="hint" class="box">Toque na areia para cavar · arraste para olhar</div>
+<div id="hint" class="box">Mire e toque na tela para cavar · arraste para olhar</div>
+<div id="aim"></div>
 <div id="stick"><div id="knob"></div></div>
 <button id="reset">Recomeçar</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
