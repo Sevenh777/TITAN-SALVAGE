@@ -1,6 +1,8 @@
 # Próxima tarefa — Protótipo 01: escavação satisfatória
 
-Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo de implementação para a próxima etapa, ainda não iniciado.
+**Situação (28/12/2026):** implementado na branch `prototype/01-excavacao`, ver `RELATORIO-P01.md`. Próximo passo: teste em celular físico e aprovação antes de ir para a main.
+
+Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 
 ## Objetivo
 Construir uma página jogável 3D que prove a sensação de escavar e revelar um objeto maior que o jogador. Não criar toda a cidade, economia extensa, automação completa ou o robô pilotável.

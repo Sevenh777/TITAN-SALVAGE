@@ -1,0 +1,163 @@
+// Estado e malha da areia: um campo de alturas editável.
+import * as THREE from 'three';
+export const SIZE = 30, N = 200, CELL = SIZE / N, FLOOR = -4;
+const V = N + 1, HALF = SIZE / 2;
+
+export const noise = (x, z) => Math.sin(x * .7 + z * .33) * Math.cos(z * .55 - x * .21) + .5 * Math.sin(x * 1.9 - z * 1.3);
+const baseHeight = (x, z) => {
+  const edge = Math.min(1, (HALF - Math.max(Math.abs(x), Math.abs(z))) / 3);
+  return noise(x, z) * .06 * Math.max(0, edge);
+};
+
+function grainTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); const d = g.createImageData(256, 256);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = 215 + Math.random() * 40;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createTerrain(scene) {
+  const h = new Float32Array(V * V);
+  const geo = new THREE.PlaneGeometry(SIZE, SIZE, N, N).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const col = new THREE.BufferAttribute(new Float32Array(V * V * 3), 3);
+  geo.setAttribute('color', col);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 14);
+
+  const dry = new THREE.Color('#e3b271'), damp = new THREE.Color('#9a6436'), tmp = new THREE.Color();
+  const map = grainTexture();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true; mesh.castShadow = true; mesh.frustumCulled = false;
+  scene.add(mesh);
+
+  // Dunas ao redor (só cenário).
+  const far = new THREE.PlaneGeometry(400, 400, 200, 200).rotateX(-Math.PI / 2);
+  const fp = far.attributes.position, fc = [];
+  for (let i = 0; i < fp.count; i++) {
+    const x = fp.getX(i), z = fp.getZ(i), out = Math.max(Math.abs(x), Math.abs(z)) - HALF;
+    const rise = Math.min(1, Math.max(0, out / 30));
+    let y = rise * (3.5 + 3 * Math.sin(x * .06 + 2 * Math.sin(z * .03)) + 2 * Math.cos(z * .08 - x * .02));
+    if (out < 1.9) y = -6; // abre espaço para a área de escavação
+    fp.setY(i, y);
+    tmp.copy(dry).multiplyScalar(1 + .04 * noise(x * .2, z * .2)); fc.push(tmp.r, tmp.g, tmp.b);
+  }
+  far.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));
+  far.computeVertexNormals();
+  const farMesh = new THREE.Mesh(far, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  farMesh.receiveShadow = true; scene.add(farMesh);
+  // Moldura plana que liga a área editável às dunas.
+  const skirt = new THREE.Mesh(new THREE.RingGeometry(HALF * Math.SQRT2, HALF * Math.SQRT2 + 7, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: dry, roughness: 1 }));
+  skirt.receiveShadow = true; scene.add(skirt);
+
+  let dirty = true;
+  const xOf = i => -HALF + i * CELL;
+  function paint(k, x, z) {
+    const depth = Math.min(1, Math.max(0, -h[k] / 2.5));
+    tmp.copy(dry).lerp(damp, depth).multiplyScalar(1 + .05 * noise(x * 3, z * 3 + h[k] * 9));
+    col.setXYZ(k, tmp.r, tmp.g, tmp.b);
+    pos.setY(k, h[k]);
+  }
+  function refreshAll() {
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) paint(j * V + i, xOf(i), xOf(j));
+    dirty = true;
+  }
+  function reset() {
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) h[j * V + i] = baseHeight(xOf(i), xOf(j));
+    refreshAll();
+  }
+
+  function heightAt(x, z) {
+    const fx = Math.min(N - 1e-4, Math.max(0, (x + HALF) / CELL)), fz = Math.min(N - 1e-4, Math.max(0, (z + HALF) / CELL));
+    const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * V + i;
+    return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + V] * (1 - a) + h[k + V + 1] * a) * b;
+  }
+
+  // Áreas onde a areia ainda pode escorregar.
+  let slide = null;
+  function touch(x, z, r) {
+    const c = v => Math.min(N - 1, Math.max(1, Math.round((v + HALF) / CELL)));
+    const b = [c(x - r), c(x + r), c(z - r), c(z + r)];
+    slide = slide ? { b: [Math.min(slide.b[0], b[0]), Math.max(slide.b[1], b[1]), Math.min(slide.b[2], b[2]), Math.max(slide.b[3], b[3])], n: 40 } : { b, n: 40 };
+  }
+
+  function dig(x, z, r, depth) {
+    let vol = 0;
+    const R = Math.ceil(r / CELL), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
+    for (let j = Math.max(1, cj - R); j <= Math.min(N - 1, cj + R); j++)
+      for (let i = Math.max(1, ci - R); i <= Math.min(N - 1, ci + R); i++) {
+        const dx = xOf(i) - x, dz = xOf(j) - z, q = (dx * dx + dz * dz) / (r * r);
+        if (q >= 1) continue;
+        const k = j * V + i, nh = Math.max(FLOOR, h[k] - depth * (1 - q) * (1 + .25 * noise(xOf(i) * 7, xOf(j) * 7)));
+        if (nh < h[k]) { vol += (h[k] - nh) * CELL * CELL; h[k] = nh; paint(k, xOf(i), xOf(j)); }
+      }
+    touch(x, z, r * 2.2); dirty = true;
+    return vol;
+  }
+
+  const MAX_STEP = CELL * .95;
+  function relax() {
+    const [i0, i1, j0, j1] = slide.b;
+    let moved = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * V + i;
+      for (const n of [k + 1, k + V]) {
+        const d = h[k] - h[n];
+        if (Math.abs(d) <= MAX_STEP) continue;
+        const m = (Math.abs(d) - MAX_STEP) * .25 * Math.sign(d);
+        const ni = n % V, nj = (n / V) | 0;
+        if (ni < 1 || ni >= N || nj < 1 || nj >= N) continue; // borda fixa
+        h[k] -= m; h[n] += m; paint(k, xOf(i), xOf(j)); paint(n, xOf(ni), xOf(nj)); moved = true;
+      }
+    }
+    dirty = true;
+    if (!moved || --slide.n <= 0) slide = null;
+  }
+
+  function update() {
+    if (slide) relax();
+    if (!dirty) return;
+    pos.needsUpdate = col.needsUpdate = true; geo.computeVertexNormals(); dirty = false;
+  }
+
+  // Interseção raio x campo de alturas.
+  function raycast(ray, max = 12) {
+    const p = new THREE.Vector3();
+    let prev = 0;
+    for (let t = .2; t < max; t += .08) {
+      ray.at(t, p);
+      if (Math.abs(p.x) < HALF && Math.abs(p.z) < HALF && p.y <= heightAt(p.x, p.z)) {
+        let a = prev, b = t;
+        for (let n = 0; n < 8; n++) { const m = (a + b) / 2; ray.at(m, p); if (p.y <= heightAt(p.x, p.z)) b = m; else a = m; }
+        return { distance: b, point: ray.at(b, new THREE.Vector3()) };
+      }
+      prev = t;
+    }
+    return null;
+  }
+
+  function serialize() {
+    const u = new Uint8Array(Int16Array.from(h, v => Math.round(v * 1000)).buffer);
+    let out = '';
+    for (let i = 0; i < u.length; i += 8192) out += String.fromCharCode(...u.subarray(i, i + 8192));
+    return btoa(out);
+  }
+  function load(s) {
+    const raw = atob(s), u = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+    const a = new Int16Array(u.buffer);
+    if (a.length !== h.length) return;
+    a.forEach((v, i) => h[i] = v / 1000); refreshAll();
+  }
+
+  reset();
+  return { heightAt, dig, raycast, update, reset, serialize, load };
+}

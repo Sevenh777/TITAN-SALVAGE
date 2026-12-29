@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TITAN Salvage - Escavação</title>
+<meta name="claude:search" content="Protótipo 3D em primeira pessoa de escavação relaxante no deserto. Cave a areia com a mão ou com a pá para revelar algo enorme enterrado.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#d9a86c;font-family:system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none}
+canvas{display:block;touch-action:none}
+.box{position:fixed;background:rgba(40,22,10,.55);border-radius:12px;padding:8px 12px;font-size:14px}
+#hud{left:10px;top:10px;line-height:1.5}
+#shop{right:10px;top:10px}
+@media(max-width:520px){#shop{top:auto;right:10px;bottom:56px}#hint{bottom:165px}}
+button{font:inherit;color:#2b1708;background:#ffd48a;border:0;border-radius:8px;padding:8px 12px}
+button:disabled{opacity:.45}
+#reset{position:fixed;right:10px;bottom:10px;background:rgba(255,255,255,.7);font-size:12px}
+#hint{left:50%;bottom:150px;transform:translateX(-50%);white-space:nowrap;transition:opacity .6s}
+#stick{position:fixed;left:24px;bottom:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.4);touch-action:none}
+#knob{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.65);pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hud" class="box"><div>Créditos: <b id="credits">0</b></div><div>Ferramenta: <b id="tool">Mão</b></div><div>Revelado: <b id="pct">0%</b></div></div>
+<div id="shop" class="box"><button id="buy" disabled>Comprar pá · 30</button></div>
+<div id="hint" class="box">Toque na areia para cavar · arraste para olhar</div>
+<div id="stick"><div id="knob"></div></div>
+<button id="reset">Recomeçar</button>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

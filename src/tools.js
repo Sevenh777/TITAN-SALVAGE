@@ -1,0 +1,147 @@
+// Ferramentas e a animação contínua de cada escavada.
+import * as THREE from 'three';
+
+export const TOOLS = {
+  hand: { name: 'Mão', radius: .6, depth: .3, time: .85, reach: 4, hold: false },
+  shovel: { name: 'Pá', radius: 1.05, depth: .5, time: 1.05, reach: 4.5, hold: true },
+};
+
+const std = (color, roughness = .7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+function part(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; parent.add(m); return m;
+}
+// A origem de cada ferramenta é a ponta que entra na areia; o resto se estende para +Z.
+function glove() {
+  const g = new THREE.Group(), leather = std('#7a4a2a'), cuff = std('#35545f'), cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 8);
+  for (let i = 0; i < 4; i++) {
+    const x = -.072 + i * .048;
+    part(g, cap(.022, .07), leather, x, -.012, .055, Math.PI / 2 - .35);
+    part(g, cap(.024, .06), leather, x, .012, .135, Math.PI / 2 - .08);
+  }
+  part(g, new THREE.SphereGeometry(.1, 16, 12), leather, 0, .012, .23).scale.set(1.05, .5, 1.05);
+  part(g, cap(.028, .09), leather, -.12, -.005, .2, Math.PI / 2, 0, -.6);
+  part(g, cap(.07, .14), leather, 0, .02, .36, Math.PI / 2);
+  return g;
+}
+function shovel() {
+  const g = new THREE.Group(), steel = std('#aeb9bd', .35, .8), wood = std('#8a5a2e', .8);
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.quadraticCurveTo(.15, .04, .16, .17); shape.lineTo(.14, .34); shape.lineTo(-.14, .34); shape.lineTo(-.16, .17); shape.quadraticCurveTo(-.15, .04, 0, 0);
+  const blade = new THREE.ExtrudeGeometry(shape, { depth: .015, bevelEnabled: true, bevelSize: .008, bevelThickness: .006, bevelSegments: 1 }).rotateX(Math.PI / 2);
+  part(g, blade, steel, 0, 0, 0);
+  for (const s of [-1, 1]) part(g, new THREE.BoxGeometry(.022, .05, .27), steel, s * .148, .018, .2);
+  part(g, new THREE.CylinderGeometry(.033, .045, .18, 12), steel, 0, .03, .4, Math.PI / 2 - .12);
+  part(g, new THREE.CylinderGeometry(.026, .026, .8, 12), wood, 0, .1, .86, Math.PI / 2 - .13);
+  part(g, new THREE.TorusGeometry(.07, .022, 8, 20), wood, 0, .16, 1.31, Math.PI / 2);
+  const h = glove(); h.position.set(.0, .075, .58); h.rotation.set(-.15, -.25, 0); g.add(h);
+  g.userData.hand = h;
+  return g;
+}
+
+const ease = t => t * t * (3 - 2 * t);
+const clamp01 = t => Math.min(1, Math.max(0, t));
+
+export function createRig(scene, camera, { terrain, particles, sound, onRemoved, onDone, kick }) {
+  const models = { hand: glove(), shovel: shovel() };
+  models.hand.scale.setScalar(1.15);
+  const loadGeo = new THREE.IcosahedronGeometry(1, 2);
+  const lp = loadGeo.attributes.position;
+  for (let i = 0; i < lp.count; i++) { const k = 1 + .18 * Math.sin(i * 12.9); lp.setXYZ(i, lp.getX(i) * k, lp.getY(i) * k, lp.getZ(i) * k); }
+  const loadMat = std('#c99255', 1);
+  const loads = {};
+  for (const [id, m] of Object.entries(models)) {
+    scene.add(m);
+    loads[id] = part(m, loadGeo, loadMat, 0, id === 'hand' ? .045 : .035, id === 'hand' ? .13 : .2);
+  }
+  let id = 'hand', act = null, idle = 0;
+  // Antebraço: liga o pulso da luva ao ombro, para o braço nunca ficar solto no ar.
+  const armGeo = new THREE.CylinderGeometry(.075, .11, 1, 14).rotateX(Math.PI / 2);
+  const arm = part(scene, armGeo, std('#35545f'), 0, 0, 0); arm.castShadow = false;
+  const wrist = new THREE.Vector3(), shoulder = new THREE.Vector3();
+  function placeArm() {
+    const m = models[id], hand = id === 'hand' ? m : m.userData.hand;
+    m.updateMatrixWorld(true);
+    hand.localToWorld(wrist.set(0, .02, .4));
+    camera.localToWorld(shoulder.set(.42, -.62, .05));
+    arm.position.copy(wrist).add(shoulder).multiplyScalar(.5);
+    arm.scale.z = wrist.distanceTo(shoulder);
+    arm.lookAt(wrist);
+  }
+  const setTool = next => { id = next; act = null; for (const k in models) models[k].visible = k === id; };
+  setTool('hand');
+
+  const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28] };
+  const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+  function restPose() {
+    const p = new THREE.Vector3(...REST[id]);
+    p.x *= Math.min(1, .35 + camera.aspect * .65); // tela em pé: ferramenta mais ao centro
+    p.y += Math.sin(idle * 1.8) * .008;
+    camera.localToWorld(p);
+    q.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(e.set(id === 'hand' ? .18 : .1, .12, 0)));
+    return { p, q: q.clone() };
+  }
+  const pose = (p, pitch, yaw, roll = 0) => ({ p, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')) });
+
+  function start(target) {
+    if (act) return false;
+    const yaw = camera.rotation.y;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const r = TOOLS[id].radius;
+    const at = (f, s, y) => target.clone().addScaledVector(fwd, f).addScaledVector(right, s).add(new THREE.Vector3(0, y, 0));
+    // Instantes (0 a 1) e poses: aproximar, cravar, arrastar, erguer, jogar.
+    act = { t: 0, target, yaw, removed: 0, fwd, right, flags: {}, keys: [
+      [0, restPose()],
+      [.22, pose(at(-r * .1, 0, .38), -.55, yaw)],
+      [.34, pose(at(r * .2, 0, -.14), -.75, yaw)],
+      [.52, pose(at(-r * .45, 0, -.08), -.12, yaw)],
+      [.66, pose(at(-r * .55, .05, .5), .14, yaw)],
+      [.78, pose(at(-r * .15, r * .95, .7), .2, yaw - .65, -1.15)],
+      [1, null],
+    ] };
+    return true;
+  }
+
+  // Curva suave (Catmull-Rom) passando pelas poses, para não haver paradas secas.
+  function sample(keys, t) {
+    let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const get = n => { const k = keys[Math.min(keys.length - 1, Math.max(0, n))]; return k[1] || restPose(); };
+    const a = get(i), b = get(i + 1), p0 = get(i - 1).p, p3 = get(i + 2).p;
+    const u = clamp01((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]));
+    const cr = c => .5 * (2 * a.p[c] + (b.p[c] - p0[c]) * u + (2 * p0[c] - 5 * a.p[c] + 4 * b.p[c] - p3[c]) * u * u + (3 * a.p[c] - p0[c] - 3 * b.p[c] + p3[c]) * u * u * u);
+    return { p: new THREE.Vector3(cr('x'), cr('y'), cr('z')), q: a.q.clone().slerp(b.q, ease(u)) };
+  }
+
+  function update(dt) {
+    idle += dt;
+    const m = models[id], load = loads[id], size = id === 'hand' ? .085 : .15;
+    let fill = 0;
+    if (!act) { const r = restPose(); m.position.copy(r.p); m.quaternion.copy(r.q); }
+    else {
+      const T = TOOLS[id];
+      const before = act.t; act.t = Math.min(1, act.t + dt / T.time); const t = act.t;
+      const s = sample(act.keys, t); m.position.copy(s.p); m.quaternion.copy(s.q);
+      if (!act.flags.hit && t >= .27) {
+        act.flags.hit = true; particles.dust(act.target, T.radius); sound.sand(.25, 900, .22); kick(id === 'hand' ? .5 : 1);
+        particles.emit(act.target, new THREE.Vector3(0, 1.3, 0), 1.6, id === 'hand' ? 20 : 45);
+      }
+      // A areia some aos poucos, acompanhando o arrasto.
+      const k = ease(clamp01((t - .3) / .24)), step = k - act.removed;
+      if (step > 0) {
+        act.removed = k;
+        const c = act.target.clone().addScaledVector(act.fwd, T.radius * (.25 - .5 * k));
+        onRemoved(terrain.dig(c.x, c.z, T.radius, T.depth * step));
+        particles.emit(m.position, act.fwd.clone().multiplyScalar(-.3).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
+      }
+      if (!act.flags.lift && t >= .4) { act.flags.lift = true; sound.sand(.45, 1700, .14); }
+      fill = t < .68 ? k : 1 - clamp01((t - .68) / .12);
+      if (t > .53 && t < .68) particles.emit(m.position, new THREE.Vector3(0, -.2, 0), .35, 2);
+      if (t > .68 && before < .8) particles.emit(load.getWorldPosition(new THREE.Vector3()), act.right.clone().multiplyScalar(2.3).setY(1.3), .7, id === 'hand' ? 5 : 11);
+      if (!act.flags.toss && t >= .7) { act.flags.toss = true; sound.sand(.4, 2600, .09); }
+      if (t >= 1) { act = null; onDone(); }
+    }
+    placeArm();
+    load.visible = fill > .02;
+    load.scale.set(size * fill, size * .55 * fill, size * fill);
+  }
+  return { start, update, setTool, get tool() { return id; }, get busy() { return !!act; } };
+}
