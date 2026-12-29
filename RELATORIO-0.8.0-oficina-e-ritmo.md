@@ -1,6 +1,6 @@
 # 0.8.0: oficina no deserto e novo ritmo
 
-- Branch: `feature/oficina-e-ritmo` (commit: ver histórico da branch). Não integrada.
+- Branch: `feature/oficina-e-ritmo` (commit 5a1c426). Aprovada e integrada à principal.
 - Meta do usuário: 3 a 5 horas para zerar o jogo inteiro (a escavação é só a primeira parte).
 - Duna de 9 m sobre o robô; a ponta de uma antena aparece como pista.
 - Oficina física fora da duna; melhorias e robôs só podem ser comprados lá. Seta e distância no HUD.
