@@ -9,7 +9,7 @@
 
 **Robô completo (0.7.0):** aprovado e integrado à principal. Depois: ajustar preços e refinar o modelo.
 
-**Concha da escavadeira (0.7.1):** corrigida na branch `fix/concha-escavadeira`, falta aprovar.
+**Concha da escavadeira (0.7.1):** corrigida, aprovada e integrada à principal.
 
 Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 
