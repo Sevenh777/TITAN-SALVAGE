@@ -76,6 +76,7 @@ export function createTerrain(scene) {
     let y = rise * (3.5 + 3 * Math.sin(x * .06 + 2 * Math.sin(z * .03)) + 2 * Math.cos(z * .08 - x * .02));
     // Chão plano em volta da oficina.
     if (z > 22) y *= Math.min(1, Math.hypot(Math.max(0, Math.abs(x) - 24), Math.max(0, z - 40)) / 14);
+    y -= .25; // fica abaixo da moldura plana: duas superfícies na mesma altura piscam
     if (out < 1.9) y = -6; // abre espaço para a área de escavação
     fp.setY(i, y);
     tmp.copy(dry).multiplyScalar(1 + .04 * noise(x * .2, z * .2)); fc.push(tmp.r, tmp.g, tmp.b);
