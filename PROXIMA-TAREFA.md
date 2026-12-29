@@ -55,3 +55,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Oficina · 0.14.0
 - Branch `feature/horizonte-0.13.0`, PR #3. Conferir a aproximação da duna, a leitura das placas e o toque nos produtos em Android físico, de dia e à noite. Mescla pendente de aprovação.
+
+## Oficina · 0.14.1
+- O movimento indicado como invertido era o da mão. Conferir no celular o giro do pulso com o polegar para cima. A pá voltou ao ciclo de 0.13.1.

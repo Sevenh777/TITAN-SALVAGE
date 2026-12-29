@@ -338,21 +338,22 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     });
     const keys=id==='hand' ? [
       [0,restPose(true)],
-      [.16,view(.13,-.094,-.97,-.24,.19,.76)],
-      [.3,view(0,-.016,-1.09,-.39,.18,1.74)],
-      [.46,view(-.055,-.095,-.96,.1,.44,2.73)],
-      [.64,view(.056,-.082,-.76,.27,.38,2.95)],
-      [.76,view(.32,.016,-.84,.16,.26,1.85)],
-      [.86,view(.48,-.034,-.93,.06,.08,.65)],
+      // Supinação da mão direita: sobe o polegar, entra pela borda do
+      // mindinho, fecha os dedos no retorno e abre para despejar à direita.
+      [.15,view(.166,-.096,-.988,-.084,.245,-.59)],
+      [.29,view(.038,-.067,-1.136,-.162,.325,-1.43)],
+      [.43,view(-.043,-.103,-.994,.099,.443,-2.35)],
+      [.55,view(-.065,-.071,-.878,.252,.522,-2.87)],
+      [.65,view(.036,-.041,-.812,.302,.47,-3.01)],
+      [.76,view(.347,.006,-.875,.183,.295,-1.92)],
+      [.87,view(.497,-.064,-.944,.104,.115,-.65)],
       [1,null]
     ] : [
       [0,restPose(true)],
-      // Crava perto, empurra sob a areia e baixa a empunhadura para erguer a lâmina.
-      [.15,view(-.21,.089,-1.61,.14,.62,-.065)],
-      [.285,view(.068,-.112,-1.735,-.09,.44,.01)],
-      [.42,view(-.043,-.152,-1.993,.026,.405,.02)],
-      [.535,view(-.154,-.096,-2.154,.178,.465,.036)],
-      [.655,view(-.31,.097,-1.752,.374,.67,.1)],
+      [.17,view(-.28,.135,-1.89,.23,.6,-.08)],
+      [.32,view(0,-.04,-2.02,.105,.39,.04)],
+      [.5,view(-.085,-.17,-1.87,.23,.49,.03)],
+      [.65,view(-.27,.068,-1.66,.32,.68,.13)],
       [.79,view(-.87,.21,-1.57,.29,1.03,1.31)],
       [.9,view(-.94,-.071,-1.64,.16,1.13,.63)],
       [1,null]
@@ -404,12 +405,11 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       const k = ease(clamp01((t - .3) / .24)), step = k - act.removed;
       if (step > 0) {
         act.removed = k;
-        const direction = id === 'shovel' ? 1 : -1;
-        const c = act.target.clone().addScaledVector(act.fwd, direction * T.radius * (.5 * k - .25));
+        const c = act.target.clone().addScaledVector(act.fwd, T.radius * (.25 - .5 * k));
         onRemoved(terrain.dig(c.x, c.z, T.radius, T.depth * step));
-        particles.emit(c, act.fwd.clone().multiplyScalar(.3 * direction).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
+        particles.emit(c, act.fwd.clone().multiplyScalar(-.3).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
       }
-      if (!act.flags.lift && t >= (id === 'shovel' ? .535 : .4)) { act.flags.lift = true; sound.sand(.45, 1700, .14); }
+      if (!act.flags.lift && t >= .4) { act.flags.lift = true; sound.sand(.45, 1700, .14); }
       fill = t < .68 ? k : 1 - clamp01((t - .68) / .12);
       const side=id==='hand'?1:-1;
       if (t > .53 && t < .68) particles.emit(load.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, -.2, 0), .15, 1);
@@ -417,7 +417,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       if (!act.flags.toss && t >= .7) { act.flags.toss = true; sound.sand(.4, 2600, .09); }
       if (t >= 1) { act = null; onDone(); }
     }
-    if(id==='hand') load.position.set(0,-.078,.16);
+    if(id==='hand') load.position.set(.006,-.076,.172);
     placeArm();
     load.visible = fill > .02;
     load.scale.set(size * fill, size * .55 * fill, size * fill);

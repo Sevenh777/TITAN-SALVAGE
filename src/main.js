@@ -12,7 +12,7 @@ import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.14.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.14.1', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
