@@ -310,13 +310,24 @@ export function createWorkshop(scene) {
   for(const s of [-1,1]){cyl(led,s*.113,.003,.259,.044,.012,pi/2);cyl(iron,s*.278,0,0,.087,.057,0,0,pi/2);}
   layer=fine;
   // Os produtos compartilham a mesma textura de etiquetas, atualizada nas compras.
-  const slots=[];
-  function tag(id,x,y,z,w,center,size) {
+  const slots=[], products=[null];
+  let firstPart=0;
+  function startDisplay(){ firstPart=fine.children.length; }
+  function markProduct(id) {
+    const code=products.push(id)-1;
+    for (const part of fine.children.slice(firstPart)) {
+      if (part.isMesh && !part.material.transparent) part.userData.code=code;
+    }
+  }
+  function tag(id,x,y,z,w) {
+    if (id!=='kit') markProduct(id);
     const index=slots.length;
     const geo=new T.PlaneGeometry(w,w*.34),uv=geo.attributes.uv;
     for(let i=0;i<uv.count;i++)uv.setY(i,(7-index+uv.getY(i))/8);
-    slots.push({id,index,geo,x,y,z,bounds:new T.Box3().setFromCenterAndSize(new V(...center),new V(...size))});
+    slots.push({id,index,geo,x,y,z});
+    startDisplay();
     box(edge,x,y,z-.035,w+.043,w*.34+.04,.057);
+    markProduct(id);startDisplay();
   }
   // Expositor de pás e sopradores.
   for(const x of [-4.37,-2.56]){
@@ -327,6 +338,7 @@ export function createWorkshop(scene) {
   for(let i=0;i<8;i++)box(wood(),-3.46,.257+i*.241,2.016,1.92,.229,.101);
   for(const y of [.55,1.45])box(iron,-3.46,y,2.102,1.89,.039,.044);
   shade(-3.46,2.01,2.65,1.45);
+  startDisplay();
   for(let i=0;i<3;i++){
     const x=-4.212+i*.303,m=[ink,red,yellow][i];
     cyl(i===0?timber:iron,x,.995,2.202,.031,1.134);
@@ -337,7 +349,7 @@ export function createWorkshop(scene) {
     for(const s of [-1,1])bar(m,[x,1.544,2.202],[x+s*.106,1.749,2.202],.025);
     bar(m,[x-.106,1.749,2.202],[x+.106,1.749,2.202],.032);
   }
-  tag('shovel',-3.929,2.074,2.206,.79,[-3.92,1.12,2.21],[.935,2.24,.25]);
+  tag('shovel',-3.929,2.074,2.206,.79);
   for(let i=0;i<2;i++){
     const x=-2.776,y=1.61-i*.45;
     cyl(i?red:orange,x,y,2.245,.188,.291,pi/2);cyl(ink,x,y,2.396,.134,.032,pi/2);
@@ -346,7 +358,7 @@ export function createWorkshop(scene) {
     bar(ink,[x-.081,y,2.245],[x-.62,y-.238,2.245],.077);
     bar(iron,[x-.55,y-.207,2.245],[x-.66,y-.257,2.245],.057);
   }
-  tag('blower',-2.908,2.074,2.206,.822,[-2.91,1.56,2.249],[.94,1.38,.4]);
+  tag('blower',-2.908,2.074,2.206,.822);
   // Aspirador industrial com mangueira e bocal.
   function vacuum(x,z,m,floor) {
     shade(x,z,1.27,1);
@@ -359,18 +371,19 @@ export function createWorkshop(scene) {
     box(ink,x-.716,floor+.051,z+.425,.385,.091,.167);
   }
   vacuum(-2.677,2.432,yellow,0);
-  tag('vacuum',-2.71,.17,2.831,.738,[-2.74,.446,2.511],[.781,.883,.703]);
+  tag('vacuum',-2.71,.17,2.831,.738);
   box(iron,3.384,.098,2.418,1.38,.192,1.264);vacuum(3.676,2.33,red,.195);
-  tag('vacuum',3.358,.174,3.088,.851,[3.387,.788,2.442],[1.38,1.629,1.34]);
+  tag('vacuum',3.358,.174,3.088,.851);
   // Mesmo modelo do robô que trabalha na duna.
   box(iron,2.102,.098,2.41,1.061,.192,1.275);cyl(ink,2.102,.214,2.426,.503,.052);
   ring(led,2.102,.243,2.426,.447,.014,pi/2);
   const bot=botModel();bot.rotation.y=pi;bot.position.set(2.102,.244,2.426);bot.updateMatrix();
   for(const p of [...bot.children]){p.applyMatrix4(bot.matrix);fine.add(p);}
-  tag('bot',2.098,.17,3.089,.942,[2.102,.49,2.43],[1.056,1,1.34]);
+  tag('bot',2.098,.17,3.089,.942);
   // Ferramentas de desmontagem no balcão.
   box(peg,.795,.511,1.443,1.945,.668,.074);
   for(let i=0;i<4;i++){
+    startDisplay();
     const x=.042+i*.489,m=[yellow,orange,red,teal][i];
     box(ink,x,.505,1.59,.087,.241,.089,0,0,-.19);
     soft(m,x,.678,1.59,.264,.164,.132);
@@ -378,8 +391,9 @@ export function createWorkshop(scene) {
     if(i===2)cyl(steel,x-.127,.603,1.678,.122,.028,pi/2);
     else bar(i===3?led:steel,[x-.191,.679,1.59],[x-.294,.679,1.59],.014);
     box(m,x-.017,.379,1.59,.159,.074,.115);
+    markProduct("kit"+(i+1));
   }
-  tag('kit',1.239,.185,1.716,.957,[.797,.529,1.586],[2.053,1,.32]);
+  tag('kit',1.239,.185,1.716,.957);
   // Luva reforçada na ponta da bancada.
   box(ink,-1.328,1.062,.789,.475,.156,.437);
   soft(teal,-1.328,1.347,.79,.275,.321,.157);
@@ -387,7 +401,7 @@ export function createWorkshop(scene) {
   soft(timber,-1.49,1.398,.781,.079,.191,.122).rotation.z=.463;
   box(yellow,-1.328,1.206,.79,.279,.078,.181);
   for(let i=0;i<3;i++)box(led,-1.381+.053*i,1.363,.87,.029,.078,.017);
-  tag('hand',-1.349,.91,1.164,.663,[-1.35,1.205,.832],[.701,1.02,.727]);
+  tag('hand',-1.349,.91,1.164,.663);
   // Maquete da escavadeira sobre o estrado do anexo.
   box(timber,3.064,.273,.573,1.64,.543,1.202);box(edge,3.064,.552,.573,1.698,.071,1.254);
   for(const z of [.354,.79]){
@@ -404,14 +418,23 @@ export function createWorkshop(scene) {
   bar(steel,[2.911,1.499,.991],[2.992,.947,.991],.023);
   box(iron,2.489,.847,.916,.261,.259,.344,0,0,.502);
   for(const x of [2.667,3.459])cyl(iron,x,2.512,1.444,.016,.509);
-  tag('excavator',3.063,2.116,1.469,1.23,[3.065,1.18,.714],[1.666,2.36,1.534]);
+  tag('excavator',3.063,2.116,1.469,1.23);
   const atlas=canvas(512,1408,()=>{}),ctx=atlas.image.getContext('2d');
   const labels=new T.MeshBasicMaterial({map:atlas,toneMapped:false});
-  for(const s of slots)put(s.geo,labels,s.x,s.y,s.z);
-  let last='', offers={};
+  for(const s of slots) {
+    startDisplay(); put(s.geo,labels,s.x,s.y,s.z); markProduct(s.id);
+  }
+  // Mantém a identidade do produto em cada triângulo após agrupar por material.
+  for(const part of fine.children) {
+    if (!part.isMesh || part.material.transparent) continue;
+    const codes=new Uint8Array(part.geometry.attributes.position.count);
+    codes.fill(part.userData.code||0);
+    part.geometry.setAttribute('product',new T.BufferAttribute(codes,1));
+  }
+  let last='';
   function refresh(items){
     const key=JSON.stringify(items);if(key===last)return;
-    last=key;offers=items;
+    last=key;
     for(const {id,index} of slots){
       const {name,price,status}=items[id],y=index*176;
       ctx.fillStyle='#ffebbf';ctx.fillRect(0,y,512,176);
@@ -419,20 +442,35 @@ export function createWorkshop(scene) {
       ctx.textAlign='center';ctx.font='bold 55px sans-serif';ctx.fillStyle='#fff6dd';
       ctx.fillText(name,256,y+61,482);
       ctx.fillStyle='#35251f';ctx.font='bold 54px sans-serif';
-      ctx.fillText(price?price.toLocaleString('pt-BR')+' CR'+(status==='À venda'?'':' · '+status):status,256,y+147,475);
+      ctx.fillText(price?(status==='À venda'?'Comprar · ':'')+price.toLocaleString('pt-BR')+' CR'+(status==='À venda'?'':' · '+status):status,256,y+147,475);
     }
     atlas.needsUpdate=true;
   }
-  function inspect(ray) {
-    const local=ray.clone().applyMatrix4(shop.matrixWorld.clone().invert());
-    let hit,dist=Infinity;
-    for(const s of slots){
-      const p=local.intersectBox(s.bounds,new V());
-      if(p&&p.distanceTo(local.origin)<dist){dist=p.distanceTo(local.origin);hit=s.id;}
+  // Alvos de toque só para peças estreitas. Ficam junto dos modelos e
+  // continuam sujeitos à oclusão de paredes, pilares e produtos à frente.
+  const pads=[];
+  function pad(id,x,y,z,w,h,d) {
+    const bounds=new T.Box3().setFromCenterAndSize(new V(x,y,z),new V(w,h,d));
+    pads.push({id,bounds});
+  }
+  for (let i=0;i<3;i++) pad('shovel',-4.212+i*.303,1.019,2.21,.26,1.53,.113);
+  for (let i=0;i<4;i++) pad('kit'+(i+1),-.013+i*.489,.543,1.587,.424,.472,.166);
+  pad('hand',-1.35,1.409,.79,.459,.623,.211);
+  const localRay=new T.Ray(), inverse=new T.Matrix4(), point=new V();
+  function pick(raycaster) {
+    shop.updateWorldMatrix(true,true);
+    // Só a primeira superfície opaca pode vender. Paredes e bancadas bloqueiam o toque.
+    const hit=raycaster.intersectObjects(surfaces,false)[0];
+    const code=hit?.object.geometry.attributes.product?.getX(hit.face.a);
+    if (code) return products[code];
+    localRay.copy(raycaster.ray).applyMatrix4(inverse.copy(shop.matrixWorld).invert());
+    let nearest=hit?.distance ?? Infinity, product=null;
+    for(const {id,bounds} of pads) {
+      if(!localRay.intersectBox(bounds,point)) continue;
+      const distance=point.distanceTo(localRay.origin);
+      if(distance<nearest) { nearest=distance; product=id; }
     }
-    if(!hit)return;
-    const o=offers[hit];
-    return [o.name,o.price?o.price.toLocaleString('pt-BR')+' créditos':'',o.status].filter(Boolean).join(' · ');
+    return product;
   }
   // Volumes fixos deixam livres a entrada e o corredor entre as bancadas.
   const blocks=[
@@ -462,5 +500,7 @@ export function createWorkshop(scene) {
     const goal=z>1?T.MathUtils.clamp(Math.atan2(x-.69,z-.58),-.68,.68):0;
     head.rotation.y+=(goal-head.rotation.y)*(1-Math.exp(-4*dt));
   }
-  return {refresh,inspect,walk,update};
+  const surfaces=[];
+  shop.traverse(o=>{if(o.isMesh && !o.material.transparent) surfaces.push(o);});
+  return {refresh,pick,walk,update};
 }

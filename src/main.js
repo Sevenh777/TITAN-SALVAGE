@@ -9,10 +9,10 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 import { createWorkshop, WORKSHOP } from './workshop.js';
-import { createDismantle } from './dismantle.js';
+import { createDismantle, KITS } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.15.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.16.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -116,14 +116,15 @@ function setMode(on) {
 }
 const distance = () => Math.hypot(WORKSHOP.x - player.x, WORKSHOP.z - player.z);
 const nearShop = () => distance() < 7;
+const browsing = () => nearShop() && Math.cos(player.yaw)<-.12 && player.z<32;
 const affordable = () => (STEPS[state.step + 1] && state.credits >= STEPS[state.step + 1].price) ||
   (state.step >= VACUUM_STEP && state.bots < MAX_BOTS && state.credits >= botPrice(state.bots));
-let couldBuy = false;
+let couldBuy = false, atWorkshop = false;
 // Seta e distância até a oficina; a loja só abre lá.
 function guide() {
   const near = nearShop(), dx = WORKSHOP.x - player.x, dz = WORKSHOP.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  if(near && $('shop').hidden)hint('Toque nos produtos para consultar os preços');
-  $('shop').hidden = !near;
+  if (near && !atWorkshop) hint('Toque no produto ou no preço para comprar');
+  atWorkshop = near;
   $('arrow').style.transform = `rotate(${Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos)}rad)`;
   $('arrow').hidden = near;
   $('nav').classList.toggle('available', !!affordable() && !dismantling);
@@ -148,36 +149,12 @@ function hud() {
   $('fill').style.width = 100 * revealed + '%';
   $('tool').textContent = TOOLS[rig.tool].name + (rig.tool !== 'hand' || state.step > 0 ? ` · nível ${STEPS[state.step].lv}` : '');
   $('pct').textContent = Math.round(revealed * 100) + '%';
-  const next = STEPS[state.step + 1];
-  $('buy').hidden = !next;
-  if (next) {
-    const name = next.tool === 'hand' ? 'luva' : TOOLS[next.tool].name.toLowerCase();
-    $('buy').disabled = state.credits < next.price;
-    $('buy').textContent = next.lv > 1 ? `Melhorar ${name} (nível ${next.lv}) · ${next.price}` : `Comprar ${name} · ${next.price}`;
-  }
-  $('bot').hidden = state.step < VACUUM_STEP;
-  $('bot').disabled = state.bots >= MAX_BOTS || state.credits < botPrice(state.bots);
-  $('bot').textContent = state.bots >= MAX_BOTS ? `Robôs: ${state.bots} (máximo)` : `Robô aspirador (${state.bots}) · ${botPrice(state.bots)}`;
   const open = revealed >= UNLOCK && !dismantle.finished;
   $('mode').hidden = !open && !dismantling;
   $('mode').textContent = dismantling ? 'Voltar a escavar' : 'Desmontar o robô';
   $('final').hidden = !dismantle.finished;
   if (dismantling) $('tool').textContent = dismantle.kitName;
-  const kit = dismantle.nextKit;
-  $('kit').hidden = !kit || (revealed < UNLOCK && !dismantling);
-  if (kit) { $('kit').disabled = state.credits < kit.price; $('kit').textContent = `Comprar ${kit.name.toLowerCase()} · ${kit.price}`; }
-  // Etiquetas e botões leem a mesma ordem de compra.
-  const items={};
-  for(const tool of Object.keys(TOOLS)){
-    const sale=STEPS.find((s,i)=>s.tool===tool && i>state.step);
-    const name=tool==='hand'?'Luva':TOOLS[tool].name;
-    items[tool]={name:name+(sale?' N'+sale.lv:''),price:sale?.price,
-      status:!sale?'Adquirido':sale===next?'À venda':'Bloqueado'};
-  }
-  items.bot={name:'Robô aspirador',price:state.bots<MAX_BOTS?botPrice(state.bots):0,
-    status:state.bots>=MAX_BOTS?'Máximo':$('bot').hidden?'Bloqueado':'À venda'};
-  items.kit={name:kit?.name||'Desmontagem',price:kit?.price,status:!kit?'Completo':$('kit').hidden?'Bloqueado':'À venda'};
-  workshop.refresh(items);
+  workshop.refresh(offers());
   const can = !!affordable();
   if (can && !couldBuy && !nearShop()) hint('Créditos para melhorar: vá até a oficina');
   couldBuy = can;
@@ -202,12 +179,23 @@ function hint(text) {
   clearTimeout(hintTimer); hintTimer = setTimeout(() => el.style.opacity = 0, 3000);
 }
 
+// Coordenadas lógicas da tela em paisagem, inclusive com rotação por CSS.
+const viewport={width:0,height:0,rotated:false};
+function point(ev) {
+  return viewport.rotated ? {x:ev.clientY,y:viewport.height-ev.clientX} : {x:ev.clientX,y:ev.clientY};
+}
 const ray = new THREE.Raycaster();
+function productAt(x,y) {
+  if (!nearShop() || city.active) return null;
+  ray.setFromCamera(new THREE.Vector2(x/viewport.width*2-1,1-y/viewport.height*2),camera);
+  return workshop.pick(ray);
+}
 let lastClank = 0;
 function digAt(cx, cy) {
+  if (browsing()) return;
   if (dismantling) return dismantle.tap();
   if (rig.busy) return;
-  ray.setFromCamera(new THREE.Vector2(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2), camera);
+  ray.setFromCamera(new THREE.Vector2(cx / viewport.width * 2 - 1, 1 - cy / viewport.height * 2), camera);
   const sandHit = terrain.raycast(ray.ray), metalHit = robot.raycast(ray.ray);
   if (metalHit && (!sandHit || metalHit.distance < sandHit.distance)) {
     if (performance.now() - lastClank > 700) { lastClank = performance.now(); sound.clank(); hint('Metal! Cave a areia em volta.'); }
@@ -219,7 +207,7 @@ function digAt(cx, cy) {
 }
 
 // A ferramenta age sempre onde a mira (centro da tela) aponta.
-const digAim = () => digAt(innerWidth / 2, innerHeight / 2);
+const digAim = () => digAt(viewport.width / 2, viewport.height / 2);
 
 // Toque/mouse: toque curto em qualquer lugar cava, arrastar olha, segurar repete.
 // Cada dedo é acompanhado separadamente: um toque "perdido" nunca bloqueia os próximos.
@@ -228,31 +216,34 @@ const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', ev => {
   if (ev.button !== 0) return;
   sound.unlock();
-  fingers.set(ev.pointerId, { type: ev.pointerType, x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, digging: false, at: performance.now() });
+  const {x,y}=point(ev);
+  fingers.set(ev.pointerId, { type:ev.pointerType, x,y,sx:x,sy:y,product:productAt(x,y),
+    moved:false,digging:false,at:performance.now() });
   try { canvas.setPointerCapture(ev.pointerId); } catch {}
 });
 canvas.addEventListener('pointermove', ev => {
   const f = fingers.get(ev.pointerId); if (!f) return;
   if (!(ev.buttons & 1)) { fingers.delete(ev.pointerId); return; }
-  if (Math.hypot(ev.clientX - f.sx, ev.clientY - f.sy) > 10) f.moved = true;
+  const {x,y}=point(ev);
+  if (Math.hypot(x-f.sx,y-f.sy)>10) f.moved=true;
   if (f.moved) {
-    if (city.active) city.look((ev.clientX - f.x) * .0045);
-    player.yaw -= city.active ? 0 : (ev.clientX - f.x) * .0045;
-    player.pitch = Math.min(1.2, Math.max(-1.35, player.pitch - (ev.clientY - f.y) * .0045));
+    if (city.active) city.look((x-f.x)*.0045);
+    else player.yaw-=(x-f.x)*.0045;
+    player.pitch=Math.min(1.2,Math.max(-1.35,player.pitch-(y-f.y)*.0045));
   }
-  f.x = ev.clientX; f.y = ev.clientY;
+  f.x=x; f.y=y;
 });
 const release = ev => {
   const f = fingers.get(ev.pointerId); if (!f) return;
   fingers.delete(ev.pointerId);
-  if (ev.type === 'pointerup' && !city.active && !f.moved && !f.digging && performance.now() - f.at < 450) {
-    if(nearShop()){
-      ray.setFromCamera(new THREE.Vector2(ev.clientX/innerWidth*2-1,1-ev.clientY/innerHeight*2),camera);
-      const detail=workshop.inspect(ray.ray);
-      if(detail)return hint(detail);
-    }
-    digAim();
+  if (ev.type !== 'pointerup' || city.active || f.moved || f.digging || performance.now()-f.at>=450) return;
+  const {x,y}=point(ev);
+  if (Math.hypot(x-f.sx,y-f.sy)>10) return;
+  if (f.product) {
+    if (productAt(x,y)===f.product) purchase(f.product);
+    return;
   }
+  if (!productAt(x,y)) digAim();
 };
 // A soltura pode chegar fora do canvas ou sobre um botão da oficina.
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
@@ -279,7 +270,7 @@ for (const type of ['touchend','touchcancel']) window.addEventListener(type, ev 
 function heldPointer() {
   for (const [id,f] of fingers) {
     // Só repetir enquanto o navegador confirma a captura desse contato.
-    if (!canvas.hasPointerCapture(id)) continue;
+    if (f.product || !canvas.hasPointerCapture(id)) continue;
     if (f.digging || (!f.moved && performance.now() - f.at > 250)) return f;
   }
 }
@@ -297,7 +288,8 @@ addEventListener('keyup', e => keys[e.code] = false);
 const stick = { id: null, x: 0, y: 0 };
 function moveStick(ev) {
   const r = $('stick').getBoundingClientRect();
-  let x = (ev.clientX - r.left - r.width / 2) / 45, y = (ev.clientY - r.top - r.height / 2) / 45;
+  const dx=(ev.clientX-r.left-r.width/2)/45, dy=(ev.clientY-r.top-r.height/2)/45;
+  let x=viewport.rotated?dy:dx, y=viewport.rotated?-dx:dy;
   const l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l;
   $('knob').style.transform = `translate(${stick.x * 33}px,${stick.y * 33}px)`;
 }
@@ -306,24 +298,61 @@ $('stick').addEventListener('pointermove', e => { if (e.pointerId === stick.id) 
 const stopStick = () => { stick.id = null; stick.x = stick.y = 0; $('knob').style.transform = ''; };
 $('stick').addEventListener('pointerup', stopStick); $('stick').addEventListener('pointercancel', stopStick);
 
-$('buy').addEventListener('click', () => {
-  const next = STEPS[state.step + 1];
-  if (!next || !nearShop() || state.credits < next.price || rig.busy) return;
+// Etiquetas e compras usam o mesmo catálogo, recalculado no instante do toque.
+function offers() {
+  const next=STEPS[state.step+1], items={};
+  for(const tool of Object.keys(TOOLS)){
+    const sale=STEPS.find((s,i)=>s.tool===tool && i>state.step);
+    const name=tool==='hand'?'Luva':TOOLS[tool].name;
+    items[tool]={name:name+(sale?' N'+sale.lv:''),price:sale?.price,
+      status:!sale?'Adquirido':sale===next?'À venda':'Bloqueado'};
+  }
+  items.bot={name:'Robô aspirador',price:state.bots<MAX_BOTS?botPrice(state.bots):0,
+    status:state.bots>=MAX_BOTS?'Máximo':state.step<VACUUM_STEP?'Bloqueado':'À venda'};
+  const kit=dismantle.nextKit;
+  items.kit={name:kit?.name||'Desmontagem',price:kit?.price,
+    status:!kit?'Completo':revealed<UNLOCK && !dismantling?'Bloqueado':'À venda'};
+  return items;
+}
+let lastPurchase=-Infinity;
+function purchase(id) {
+  if (!nearShop() || performance.now()-lastPurchase<480) return;
+  if (id.startsWith('kit') && id!=='kit') {
+    const kit=KITS[Number(id.slice(3))];
+    if (kit!==dismantle.nextKit) {
+      const owned=KITS.indexOf(kit)<=KITS.findIndex(k=>k.name===dismantle.kitName);
+      return hint(kit.name+' · '+(owned?'Já adquirida':'Bloqueada'));
+    }
+    id='kit';
+  }
+  const item=offers()[id];
+  if (!item) return;
+  if (item.status!=='À venda') {
+    if (item.status!=='Bloqueado') return hint(item.name+' · '+item.status);
+    if (id==='bot') return hint('Compre o aspirador para liberar o robô');
+    if (id==='kit') return hint('Revele 98% do TITAN para liberar a desmontagem');
+    const next=STEPS[state.step+1];
+    return hint('Primeiro compre '+offers()[next.tool].name);
+  }
+  if (rig.busy) return hint('Aguarde o fim da escavação');
+  if (state.credits<item.price) {
+    const missing=Math.ceil(item.price-state.credits);
+    return hint(item.name+' · '+(missing===1?'Falta 1':('Faltam '+missing.toLocaleString('pt-BR')))+' CR');
+  }
   clearDig();
-  sound.release(1); state.credits -= next.price; state.step++; rig.setTool(next.tool, next.lv); hud(); save();
-  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Toque para uma pá ou segure para repetir', vacuum: 'Segure para aspirar', blower: 'Segure para soprar a areia para longe', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
-});
+  lastPurchase=performance.now();
+  state.credits-=item.price;
+  if (id==='kit') dismantle.upgrade();
+  else if (id==='bot') bots.setCount(++state.bots);
+  else {
+    const next=STEPS[++state.step];
+    rig.setTool(next.tool,next.lv);
+  }
+  hud(); save(); sound.release(1);
+  hint('✓ '+item.name+' · −'+item.price.toLocaleString('pt-BR')+' CR');
+}
 $('mode').addEventListener('click', () => { setMode(!dismantling); hint(dismantling ? 'Mire num ponto azul e segure' : 'Ferramenta de escavar de volta'); });
-$('kit').addEventListener('click', () => {
-  const kit = dismantle.nextKit;
-  if (!kit || !nearShop() || state.credits < kit.price) return;
-  sound.release(1); state.credits -= kit.price; dismantle.upgrade(); hud(); save(); hint(`${kit.name} comprada`);
-});
 $('final').addEventListener('click', () => goCity(true));
-$('bot').addEventListener('click', () => {
-  if (!nearShop() || state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
-  sound.release(1); state.credits -= botPrice(state.bots); state.bots++; bots.setCount(state.bots); hud(); save(); hint('O robô cava sozinho');
-});
 let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
@@ -332,12 +361,24 @@ $('reset').addEventListener('click', () => {
 });
 
 function resize() {
-  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 1 ? 78 : 76; camera.updateProjectionMatrix();
+  const rotated=innerHeight>innerWidth;
+  if (viewport.width && (rotated!==viewport.rotated || viewport.width!==Math.max(innerWidth,innerHeight))) clearInput();
+  viewport.rotated=rotated;
+  viewport.width=Math.max(innerWidth,innerHeight);
+  viewport.height=Math.min(innerWidth,innerHeight);
+  renderer.setSize(viewport.width,viewport.height);
+  camera.aspect=viewport.width/viewport.height;
+  camera.fov=76; camera.updateProjectionMatrix();
+  city.resize(camera.aspect);
   particles.resize(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
 }
-addEventListener('resize', resize); resize();
-city.resize(); addEventListener('resize', () => city.resize());
+addEventListener('resize',resize); resize();
+// Em telas que não permitem o bloqueio nativo, o CSS já dispõe o jogo em paisagem.
+if (coarse && screen.orientation?.lock) {
+  const lock=async()=>{try { await screen.orientation.lock('landscape'); } catch {}};
+  lock();
+  document.addEventListener('fullscreenchange',()=>{ if(document.fullscreenElement) lock(); });
+}
 
 // Link de teste: começa direto numa ferramenta, com save separado do jogo.
 if (TEST && STEPS.some(s => s.tool === TEST)) { state.step = STEPS.findIndex(s => s.tool === TEST); rig.setTool(TEST, 1); Object.assign(player, { x: 0, z: 18, yaw: 0, pitch: -.5 }); }
@@ -390,7 +431,8 @@ function frame(dt) {
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);
   camera.updateMatrixWorld();
   guide();
-  if(!rig.busy)rig.stow(dismantling || (nearShop() && cos<-.12 && player.z<32));
+  const shopping=browsing();
+  if(!rig.busy) rig.stow(dismantling || shopping);
   const held = heldPointer();
   if (dismantling) { if (held) held.digging = true; }
   else {
@@ -398,7 +440,7 @@ function frame(dt) {
     if (keys.Space) digAim();
   }
   landscape(sound.gentle ? 0 : dt); robot.signal(dt, terrain.heightAt); sky.update(dt); sky.follow(player.x, player.z); particles.tint(sky.daylight);
-  rig.update(dt); dismantle.update(dt, !!held || !!keys.Space); bots.update(dt);
+  rig.update(dt); dismantle.update(dt, !!held || !!keys.Space, shopping); bots.update(dt);
   closeSlide=false;
   const sliding=terrain.update(dt,slideGrains);
   if (sliding>0) settling = true;

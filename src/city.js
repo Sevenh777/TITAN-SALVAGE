@@ -302,7 +302,7 @@ export function createCity(renderer, environment, parts, sound, onLeave) {
       build(); reset(); active = true; intro = assemble ? ASSEMBLY : 0; pilot.classList.toggle('waking', !!assemble);
       flying.forEach(f => { f.landed = false; f.c.position.copy(f.home); f.c.visible = true; });
     },
-    resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); },
+    resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
     get active() { return active; },
     get destroyed() { return wrecked / buildings.length; },
     get waking() { return intro > 0; },

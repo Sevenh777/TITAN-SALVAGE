@@ -64,3 +64,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Areia e sons · 0.15.0
 - PR #3, branch `feature/horizonte-0.13.0`. Conferir no Android o movimento da duna ao cavar repetidamente, a suavidade das quedas e a variação do som da mão e da pá com fones. Aguardar aprovação para mesclar.
+
+## Compras na oficina e paisagem · 0.16.0
+- Branch `feature/horizonte-0.13.0`, PR #3. Conferir no celular a compra direta na vitrine, com a rotação automática ligada e desligada. Aguardar aprovação para mesclar.

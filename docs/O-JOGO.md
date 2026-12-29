@@ -1,6 +1,6 @@
 # TITAN: Salvage — o que é o jogo
 
-Versão descrita: 0.15.0. O nome é provisório. **O final está no último item (spoiler).**
+Versão descrita: 0.16.0. O nome é provisório. **O final está no último item (spoiler).**
 
 ## Em uma frase
 Jogo 3D relaxante, em primeira pessoa, em que você desenterra um robô gigante no deserto e o desmonta peça por peça, evoluindo as ferramentas no caminho.
@@ -23,11 +23,11 @@ Essa é a meta. Som e visual ainda precisam de refinamento para chegar lá.
 ## A ideia
 Começar quase sem nada diante de uma tarefa enorme e ver ela ir cedendo. Sem inimigos, cronômetro ou punição. Meta de duração: 3 a 5 horas (ainda não medida com jogadores).
 
-Feito para celular em paisagem; também roda no computador.
+Abre em paisagem no celular e no computador. Se o navegador mantiver a tela em pé, o jogo gira a imagem e os controles juntos.
 
 ## Como se joga
 1. **Cave** a duna. A areia removida vira créditos. Cada nível manual aumenta o rendimento por volume em 0,5 crédito, de 10 até 18,5. Os robôs autônomos continuam em 10.
-2. **Vá até a oficina** no deserto para comprar ferramentas melhores. Toque nos produtos para consultar preços e disponibilidade. Confirme no botão da loja. A escavadeira fica em exposição como maquete no anexo.
+2. **Vá até a oficina** no deserto para comprar ferramentas melhores. Toque uma vez no produto exposto ou na etiqueta “Comprar” para adquirir o nível indicado. A compra é imediata e o jogo equipa a ferramenta. Se faltar saldo ou algum requisito, o toque mostra o motivo. A escavadeira fica em exposição como maquete no anexo.
 3. **Descubra o robô.** Com 98% revelado, a desmontagem é liberada.
 4. **Desmonte:** mire no ponto azul e segure. Siga a seta até a peça da vez.
 

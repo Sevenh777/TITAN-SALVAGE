@@ -246,7 +246,7 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
 
   const rest = new THREE.Vector3(), up = new THREE.Vector3(), goal = new THREE.Vector3(), aim = document.getElementById('aim'), label = document.getElementById('work');
   let departing;
-  function update(dt, holding) {
+  function update(dt, holding, shopping=false) {
     if (departing) {
       const d=departing, u=Math.min(1,d.t+=dt*1.45);
       d.lift.position.y=d.center.y+.42*Math.sin(u*Math.PI)+u*u*.6;
@@ -264,7 +264,11 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
       if (f.halves && t > .5) { f.g.visible = false; leaving = null; refresh(); }
     }
     mark.opacity = sound.gentle ? .85 : .76 + .21 * Math.sin(time * 3.5);
-    models.forEach((m, i) => m.g.visible = active && i === kit);
+    models.forEach((m, i) => m.g.visible = active && !shopping && i === kit);
+    if (shopping && active) {
+      tapped=0; sound.motor(0); label.textContent=''; aim.classList.remove('working');
+      return;
+    }
     if (!active) { sound.motor(0); return; }
     const t = target(), stage = current() >= 0 ? STAGES[current()] : null, m = models[kit];
     const covered = t && terrain.heightAt(t.pos.x, t.pos.z) > t.pos.y + .05;
