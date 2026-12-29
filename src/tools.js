@@ -5,9 +5,24 @@ import { createExcavator } from './excavator.js';
 export const TOOLS = {
   hand: { name: 'Mão', radius: .6, depth: .3, time: .85, reach: 4, hold: false },
   shovel: { name: 'Pá', radius: 1.05, depth: .5, time: 1.05, reach: 4.5, hold: true },
-  bigShovel: { name: 'Pá grande', radius: 1.55, depth: .65, time: 1.3, reach: 5, hold: true },
   vacuum: { name: 'Aspirador', radius: 1.2, rate: 1.1, reach: 6, hold: true },
   excavator: { name: 'Escavadeira', reach: 8, hold: true },
+};
+
+// Níveis de melhoria: a mesma ferramenta cresce, leva mais areia e muda de cor.
+export const UPGRADES = {
+  shovel: [
+    { radius: 1.0, depth: .48, time: 1.05, size: 1, color: '#aeb9bd' },
+    { radius: 1.15, depth: .53, time: 1.1, size: 1.1, color: '#c08a5a' },
+    { radius: 1.3, depth: .58, time: 1.15, size: 1.2, color: '#d5dde2' },
+    { radius: 1.43, depth: .63, time: 1.22, size: 1.3, color: '#e2b84a' },
+    { radius: 1.57, depth: .68, time: 1.3, size: 1.42, color: '#6fc3cf' },
+  ],
+  vacuum: [
+    { radius: 1.1, rate: .9, size: .8, color: '#c4622d' },
+    { radius: 1.35, rate: 1.3, size: .95, color: '#d5dde2' },
+    { radius: 1.65, rate: 1.8, size: 1.12, color: '#e2b84a' },
+  ],
 };
 
 const std = (color, roughness = .7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -33,6 +48,7 @@ function shovel() {
   shape.moveTo(0, 0); shape.quadraticCurveTo(.15, .04, .16, .17); shape.lineTo(.14, .34); shape.lineTo(-.14, .34); shape.lineTo(-.16, .17); shape.quadraticCurveTo(-.15, .04, 0, 0);
   const blade = new THREE.ExtrudeGeometry(shape, { depth: .015, bevelEnabled: true, bevelSize: .008, bevelThickness: .006, bevelSegments: 1 }).rotateX(Math.PI / 2);
   part(g, blade, steel, 0, 0, 0);
+  g.userData.tint = steel;
   for (const s of [-1, 1]) part(g, new THREE.BoxGeometry(.022, .05, .27), steel, s * .148, .018, .2);
   part(g, new THREE.CylinderGeometry(.033, .045, .18, 12), steel, 0, .03, .4, Math.PI / 2 - .12);
   part(g, new THREE.CylinderGeometry(.026, .026, .8, 12), wood, 0, .1, .86, Math.PI / 2 - .13);
@@ -48,6 +64,7 @@ function nozzle() {
   part(g, new THREE.TorusGeometry(.19, .024, 8, 28), rim, 0, .01, 0, Math.PI / 2);
   part(g, new THREE.CylinderGeometry(.085, .11, .25, 16), body, 0, .34, 0);
   part(g, new THREE.TorusGeometry(.09, .018, 8, 20), rim, 0, .46, 0, Math.PI / 2);
+  g.userData.tint = rim;
   return g;
 }
 
@@ -56,9 +73,8 @@ const clamp01 = t => Math.min(1, Math.max(0, t));
 
 export function createRig(scene, camera, { terrain, robot, particles, sound, onRemoved, onDone, kick }) {
   const excavator = createExcavator(scene, camera, { terrain, robot, particles, sound, onRemoved, onDone, kick });
-  const models = { hand: glove(), shovel: shovel(), bigShovel: shovel(), vacuum: nozzle() };
-  models.bigShovel.scale.setScalar(1.4);
-  models.vacuum.scale.setScalar(.8);
+  const models = { hand: glove(), shovel: shovel(), vacuum: nozzle() };
+  let level = 1;
   models.hand.scale.setScalar(1.15);
   const loadGeo = new THREE.IcosahedronGeometry(1, 2);
   const lp = loadGeo.attributes.position;
@@ -85,13 +101,17 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     arm.scale.z = wrist.distanceTo(shoulder);
     arm.lookAt(wrist);
   }
-  const setTool = next => { id = next; act = null; sound.vacuum(false); excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
+  const setTool = (next, lv = 1) => {
+    id = next; level = lv; act = null;
+    const up = UPGRADES[id]?.[lv - 1];
+    if (up) { Object.assign(TOOLS[id], up); models[id].scale.setScalar(up.size); models[id].userData.tint.color.set(up.color); } sound.vacuum(false); excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
   setTool('hand');
 
-  const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28], bigShovel: [.45, -.55, -1.6], vacuum: [.55, -.62, -1.6] };
+  const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28], vacuum: [.55, -.62, -1.6] };
   const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   function restPose() {
     const p = new THREE.Vector3(...REST[id]);
+    if (id === 'shovel') p.multiplyScalar(1 + (level - 1) * .06); // pá maior fica um pouco mais afastada
     p.x *= Math.min(1, .35 + camera.aspect * .65); // tela em pé: ferramenta mais ao centro
     p.y += Math.sin(idle * 1.8) * .008;
     camera.localToWorld(p);
@@ -122,11 +142,11 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     const k = 1 - Math.exp(-dt * (on ? 10 : 9));
     if (!m.userData.placed) { m.position.copy(goal); m.quaternion.copy(goalQ); m.userData.placed = true; }
     m.position.lerp(goal, on ? k : 1); m.quaternion.slerp(goalQ, on ? k : 1);
-    m.scale.setScalar(THREE.MathUtils.lerp(m.scale.x, on ? 1.15 : .8, k));
+    m.scale.setScalar(THREE.MathUtils.lerp(m.scale.x, on ? T.size * 1.35 : T.size, k));
     mouth.copy(m.position).y += .05;
     sound.vacuum(on);
     if (on && m.position.distanceTo(goal) < .8) {
-      particles.suck(aim, T.radius * .8, mouth, Math.ceil(dt * 900));
+      particles.suck(aim, T.radius * .8, mouth, Math.ceil(dt * 700 * T.radius));
       carry += dt;
       if (carry >= .06) { onRemoved(terrain.dig(aim.x, aim.z, T.radius, T.rate * carry)); carry = 0; }
       kick(.12);

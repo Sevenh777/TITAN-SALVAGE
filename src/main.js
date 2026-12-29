@@ -6,9 +6,16 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.4.0', KEY = 'titan-salvage:p01';
-// Escada de ferramentas (preços provisórios).
-const LADDER = ['hand', 'shovel', 'bigShovel', 'vacuum', 'excavator'], PRICES = [0, 30, 120, 350, 900];
+const VERSION = '0.5.0', KEY = 'titan-salvage:p01';
+// Escada de compras (preços provisórios).
+const step = (tool, lv, price) => ({ tool, lv, price });
+const STEPS = [step('hand', 1, 0),
+  ...[30, 60, 100, 160, 240].map((p, i) => step('shovel', i + 1, p)),
+  ...[350, 500, 700].map((p, i) => step('vacuum', i + 1, p)),
+  step('excavator', 1, 1000)];
+const VACUUM_STEP = STEPS.findIndex(s => s.tool === 'vacuum');
+// Saves antigos: mão, pá, pá grande, aspirador, escavadeira.
+const OLD_LEVELS = [0, 1, 3, VACUUM_STEP, STEPS.length - 1];
 const botPrice = n => Math.round(500 * 1.6 ** n);
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -35,7 +42,7 @@ const particles = createParticles(scene, terrain.heightAt);
 const sound = createSound();
 
 const player = { x: 0, z: 3, yaw: 0, pitch: -.52 };
-const state = { credits: 0, level: 0, bots: 0 };
+const state = { credits: 0, step: 0, bots: 0 };
 let kickAmount = 0, revealed = 0;
 
 const rig = createRig(scene, camera, {
@@ -50,12 +57,16 @@ setInterval(() => { if (botDug) { botDug = false; revealed = robot.revealed(terr
 
 function hud() {
   $('credits').textContent = Math.floor(state.credits);
-  $('tool').textContent = TOOLS[rig.tool].name;
+  $('tool').textContent = TOOLS[rig.tool].name + (rig.tool === 'shovel' || rig.tool === 'vacuum' ? ` · nível ${STEPS[state.step].lv}` : '');
   $('pct').textContent = Math.round(revealed * 100) + '%';
-  const next = state.level + 1, more = next < LADDER.length;
-  $('buy').hidden = !more;
-  if (more) { $('buy').disabled = state.credits < PRICES[next]; $('buy').textContent = `Comprar ${TOOLS[LADDER[next]].name.toLowerCase()} · ${PRICES[next]}`; }
-  $('bot').hidden = state.level < LADDER.indexOf('vacuum');
+  const next = STEPS[state.step + 1];
+  $('buy').hidden = !next;
+  if (next) {
+    const name = TOOLS[next.tool].name.toLowerCase();
+    $('buy').disabled = state.credits < next.price;
+    $('buy').textContent = next.lv > 1 ? `Melhorar ${name} (nível ${next.lv}) · ${next.price}` : `Comprar ${name} · ${next.price}`;
+  }
+  $('bot').hidden = state.step < VACUUM_STEP;
   $('bot').disabled = state.bots >= MAX_BOTS || state.credits < botPrice(state.bots);
   $('bot').textContent = state.bots >= MAX_BOTS ? `Robôs: ${state.bots} (máximo)` : `Robô aspirador (${state.bots}) · ${botPrice(state.bots)}`;
 }
@@ -65,8 +76,8 @@ function save() {
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY)); if (d?.v !== 1) return;
-    terrain.load(d.sand); state.credits = d.credits; state.level = d.level ?? (d.shovel ? 1 : 0); state.bots = d.bots ?? 0; Object.assign(player, d.player); sky.setTime(d.time);
-    rig.setTool(LADDER[state.level]); bots.setCount(state.bots);
+    terrain.load(d.sand); state.credits = d.credits; state.step = d.step ?? OLD_LEVELS[d.level ?? (d.shovel ? 1 : 0)] ?? 0; state.bots = d.bots ?? 0; Object.assign(player, d.player); sky.setTime(d.time);
+    rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
   } catch {}
 }
 
@@ -139,10 +150,10 @@ const stopStick = () => { stick.id = null; stick.x = stick.y = 0; $('knob').styl
 $('stick').addEventListener('pointerup', stopStick); $('stick').addEventListener('pointercancel', stopStick);
 
 $('buy').addEventListener('click', () => {
-  const next = state.level + 1;
-  if (next >= LADDER.length || state.credits < PRICES[next] || rig.busy) return;
-  state.credits -= PRICES[next]; state.level = next; rig.setTool(LADDER[next]); hud(); save();
-  hint({ vacuum: 'Segure para aspirar', excavator: 'Mire e toque: a escavadeira cava' }[LADDER[next]] || 'Segure para cavar sem parar');
+  const next = STEPS[state.step + 1];
+  if (!next || state.credits < next.price || rig.busy) return;
+  state.credits -= next.price; state.step++; rig.setTool(next.tool, next.lv); hud(); save();
+  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { vacuum: 'Segure para aspirar', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Segure para cavar sem parar');
 });
 $('bot').addEventListener('click', () => {
   if (state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
@@ -151,7 +162,7 @@ $('bot').addEventListener('click', () => {
 let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
-  terrain.reset(); Object.assign(state, { credits: 0, level: 0, bots: 0 }); bots.setCount(0); Object.assign(player, { x: 0, z: 3, yaw: 0, pitch: -.52 });
+  terrain.reset(); Object.assign(state, { credits: 0, step: 0, bots: 0 }); bots.setCount(0); Object.assign(player, { x: 0, z: 3, yaw: 0, pitch: -.52 });
   rig.setTool('hand'); sky.setTime(.36); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
 });
 
