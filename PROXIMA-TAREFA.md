@@ -38,4 +38,4 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 **0.8.0 (oficina e ritmo):** aprovada e integrada à principal. Meta: 3 a 5 h para zerar o jogo. Próximo: ferramenta nova e mais melhorias; depois, desmontagem.
 
-**0.10.0 (soprador):** na branch `feature/soprador`, falta aprovar. O trator de lâmina foi abandonado a pedido (ficou em `feature/trator`, sem integrar). Depois: desmontagem.
+**0.10.0 (soprador):** aprovado e integrado à principal. O trator de lâmina foi abandonado a pedido (ficou em `feature/trator`, sem integrar). Depois: desmontagem.
