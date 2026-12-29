@@ -23,6 +23,11 @@ export const UPGRADES = {
     { radius: 1.35, rate: 1.3, size: .95, color: '#d5dde2' },
     { radius: 1.65, rate: 1.8, size: 1.12, color: '#e2b84a' },
   ],
+  excavator: [
+    { radius: 2.1, depth: .9, size: 1, color: '#e0a52b' },
+    { radius: 2.55, depth: 1.05, size: 1.3, color: '#d9622b' },
+    { radius: 3.0, depth: 1.2, size: 1.6, color: '#c9352f' },
+  ],
 };
 
 const std = (color, roughness = .7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -104,7 +109,11 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
   const setTool = (next, lv = 1) => {
     id = next; level = lv; act = null;
     const up = UPGRADES[id]?.[lv - 1];
-    if (up) { Object.assign(TOOLS[id], up); models[id].scale.setScalar(up.size); models[id].userData.tint.color.set(up.color); } sound.vacuum(false); excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
+    if (up) {
+      Object.assign(TOOLS[id], up);
+      if (id === 'excavator') excavator.upgrade(up);
+      else { models[id].scale.setScalar(up.size); models[id].userData.tint.color.set(up.color); }
+    } sound.vacuum(false); excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
   setTool('hand');
 
   const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28], vacuum: [.55, -.62, -1.6] };

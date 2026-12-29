@@ -3,7 +3,7 @@
 **Situação (28/12/2026):** versão 0.5.0 na `main`, aprovada por Pedro Henrique; ver `RELATORIO-0.4.0-escavadeira.md`.
 
 **Fila combinada com ele:**
-- Escavadeira com 3 níveis.
+- Escavadeira com 3 níveis (feito na branch `feature/escavadeira-niveis`, falta aprovar).
 - Oficina física no deserto: andar até ela para comprar as melhorias.
 - Refinamento visual (a escavadeira está muito quadrada) e das animações, principalmente a areia sendo sugada.
 

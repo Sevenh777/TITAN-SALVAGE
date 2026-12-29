@@ -45,6 +45,9 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
   const REST = { r: 4.2, y: 2.2, curl: -.5 };
   const arm = { yaw: 0, ...REST };
   let act = null;
+  // Nível: mordida maior, caçamba maior e outra cor.
+  let power = { radius: 2.1, depth: .9, size: 1 };
+  function upgrade(up) { power = up; bucket.scale.setScalar(up.size); yellow.color.set(up.color); }
 
   function pose() {
     cab.rotation.y = arm.yaw - root.rotation.y;
@@ -110,13 +113,13 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
       const u = smooth(clamp01((t - K[i][0]) / (K[i + 1][0] - K[i][0])));
       for (const key in arm) arm[key] = K[i][1][key] + (K[i + 1][1][key] - K[i][1][key]) * u;
       if (!act.flags.hit && t >= .38) {
-        act.flags.hit = true; sound.sand(1, 320, .35); particles.dust(act.target, 2.4); kick(1.4);
+        act.flags.hit = true; sound.sand(1, 320, .35); particles.dust(act.target, power.radius * 1.15); kick(1.4);
         particles.emit(act.target, new THREE.Vector3(0, 2, 0), 3, 80);
       }
       const k = smooth(clamp01((t - .4) / .22)), step = k - act.removed;
       if (step > 0) {
         act.removed = k;
-        onRemoved(terrain.dig(act.target.x, act.target.z, 2.1, .9 * step));
+        onRemoved(terrain.dig(act.target.x, act.target.z, power.radius, power.depth * step));
         particles.emit(act.target, new THREE.Vector3(0, 1.2, 0), 2, Math.ceil(step * 90));
       }
       fill = t < .82 ? k : 1 - clamp01((t - .82) / .08);
@@ -127,5 +130,5 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
     pose();
     load.visible = fill > .03; load.scale.set(fill, fill * .6, fill * .8);
   }
-  return { setActive, start, update, get busy() { return !!act; }, root, bucket };
+  return { setActive, start, update, upgrade, get busy() { return !!act; }, root, bucket };
 }

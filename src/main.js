@@ -6,16 +6,16 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.5.0', KEY = 'titan-salvage:p01';
+const VERSION = '0.6.0', KEY = 'titan-salvage:p01';
 // Escada de compras (preços provisórios).
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0),
   ...[30, 60, 100, 160, 240].map((p, i) => step('shovel', i + 1, p)),
   ...[350, 500, 700].map((p, i) => step('vacuum', i + 1, p)),
-  step('excavator', 1, 1000)];
+  ...[1000, 1600, 2500].map((p, i) => step('excavator', i + 1, p))];
 const VACUUM_STEP = STEPS.findIndex(s => s.tool === 'vacuum');
 // Saves antigos: mão, pá, pá grande, aspirador, escavadeira.
-const OLD_LEVELS = [0, 1, 3, VACUUM_STEP, STEPS.length - 1];
+const OLD_LEVELS = [0, 1, 3, VACUUM_STEP, STEPS.findIndex(s => s.tool === 'excavator')];
 const botPrice = n => Math.round(500 * 1.6 ** n);
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -57,7 +57,7 @@ setInterval(() => { if (botDug) { botDug = false; revealed = robot.revealed(terr
 
 function hud() {
   $('credits').textContent = Math.floor(state.credits);
-  $('tool').textContent = TOOLS[rig.tool].name + (rig.tool === 'shovel' || rig.tool === 'vacuum' ? ` · nível ${STEPS[state.step].lv}` : '');
+  $('tool').textContent = TOOLS[rig.tool].name + (rig.tool !== 'hand' ? ` · nível ${STEPS[state.step].lv}` : '');
   $('pct').textContent = Math.round(revealed * 100) + '%';
   const next = STEPS[state.step + 1];
   $('buy').hidden = !next;
