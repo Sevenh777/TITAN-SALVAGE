@@ -61,3 +61,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Controle e rendimento · 0.14.2
 - PR #3, branch `feature/horizonte-0.13.0`. Conferir no Android o toque curto, a soltura com o analógico ativo e a troca de aplicativo. Avaliar a duração da progressão com os novos rendimentos antes de mesclar.
+
+## Areia e sons · 0.15.0
+- PR #3, branch `feature/horizonte-0.13.0`. Conferir no Android o movimento da duna ao cavar repetidamente, a suavidade das quedas e a variação do som da mão e da pá com fones. Aguardar aprovação para mesclar.

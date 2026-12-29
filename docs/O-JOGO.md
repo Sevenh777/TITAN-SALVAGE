@@ -1,6 +1,6 @@
 # TITAN: Salvage — o que é o jogo
 
-Versão descrita: 0.13.0. O nome é provisório. **O final está no último item (spoiler).**
+Versão descrita: 0.15.0. O nome é provisório. **O final está no último item (spoiler).**
 
 ## Em uma frase
 Jogo 3D relaxante, em primeira pessoa, em que você desenterra um robô gigante no deserto e o desmonta peça por peça, evoluindo as ferramentas no caminho.
@@ -10,7 +10,7 @@ Este é o critério principal. Cada ação tem que dar gosto de repetir. Na dúv
 
 | Momento | O que o jogador tem que sentir |
 | --- | --- |
-| Cavar | a areia sai de verdade, se move e revela o metal aos poucos |
+| Cavar | a areia escorre pelas encostas, assenta e revela o metal aos poucos. A raspagem e a queda variam a cada gesto |
 | Melhorar a ferramenta | a diferença aparece na hora, no tamanho e no ritmo |
 | Desparafusar, furar, serrar | encaixe, resistência e o "soltou!", com som próprio de cada ferramenta |
 | Retirar uma peça | alívio e progresso visível no depósito |

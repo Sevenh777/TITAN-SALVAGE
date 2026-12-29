@@ -12,7 +12,7 @@ import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.14.2', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.15.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -356,6 +356,12 @@ function ready() {
 
 let eye = terrain.heightAt(player.x, player.z) + 1.65, walk = 0;
 const clock = new THREE.Clock();
+let closeSlide = false, settling = false;
+function slideGrains(x,z,dx,dz,amount) {
+  if ((x-player.x)**2+(z-player.z)**2>64) return;
+  closeSlide = true;
+  particles.trickle(x,z,dx,dz,amount);
+}
 function frame(dt) {
   if (options.open || document.hidden) return;
   if (city.active) {
@@ -392,7 +398,17 @@ function frame(dt) {
     if (keys.Space) digAim();
   }
   landscape(sound.gentle ? 0 : dt); robot.signal(dt, terrain.heightAt); sky.update(dt); sky.follow(player.x, player.z); particles.tint(sky.daylight);
-  rig.update(dt); dismantle.update(dt, !!held || !!keys.Space); bots.update(dt); terrain.update(); terrain.animate(dt); particles.update(dt);
+  rig.update(dt); dismantle.update(dt, !!held || !!keys.Space); bots.update(dt);
+  closeSlide=false;
+  const sliding=terrain.update(dt,slideGrains);
+  if (sliding>0) settling = true;
+  if (settling && !terrain.settling) {
+    settling = false;
+    revealed = robot.revealed(terrain.heightAt); hud();
+    if (!rig.busy) save();
+  }
+  if(closeSlide && sliding>.006) sound.sand('sand','slide',Math.min(1,sliding*35));
+  terrain.animate(dt); particles.update(dt);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => { frame(Math.min(clock.getDelta(), .05)); ready(); });

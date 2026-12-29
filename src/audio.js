@@ -62,6 +62,7 @@ export function createSound() {
     const data=noise.getChannelData(0);
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
     wind(280,.09,17,-.6); wind(500,.053,11,.58); wind(1150,.012,8,-.14);
+    loadSand();
     score();
     if(ctx.state==='suspended') ctx.resume().catch(()=>{});
   }
@@ -86,11 +87,77 @@ export function createSound() {
     node.connect(env);src.stop(t+dur+.01);
   }
   const vary=()=>.87+Math.random()*.25;
-  function sand(dur=.35,freq=1400,vol=.18) {
-    const f=freq*vary();
-    pulse(f,f*.44,dur,vol*.89,0,.64,.038);
-    pulse(f*.4,f*.7,dur*1.1,vol*.64,dur*.19,.96,dur*.2);
-    for(let i=0;i<6;i++) pulse(2600*vary(),950,.04+Math.random()*.07,vol*.18,dur*Math.random()*.76,1.6);
+  // Faixas de 800 ms, com margens de silêncio para a decodificação MP3.
+  let bank, lastSlide = -1;
+  async function loadSand() {
+    try {
+      const file = await fetch(new URL('../audio/areia.mp3', import.meta.url));
+      if (!file.ok) throw Error(file.status);
+      bank = await ctx.decodeAudioData(await file.arrayBuffer());
+    } catch { console.warn('Amostras de areia indisponíveis. Usando textura sintetizada.'); }
+  }
+  // Cada grupo percorre todas as tomadas antes de embaralhar outra vez.
+  function bag(...ids) {
+    let left = [], last;
+    return () => {
+      if (!left.length) {
+        left = ids.slice();
+        for (let i=left.length-1; i>0; i--) {
+          const j=Math.floor(Math.random()*(i+1));
+          [left[i],left[j]]=[left[j],left[i]];
+        }
+        const end = left.length-1;
+        if (left[end]===last) [left[0],left[end]]=[left[end],left[0]];
+      }
+      return last = left.pop();
+    };
+  }
+  const scrape = { hand:bag(0,1,4,5,8,9), shovel:bag(0,2,3,6,7,8,10), excavator:bag(2,6,7,10) };
+  const stream = bag(11,12,13,14,15,16,17);
+  function grain(index, speed, duration, volume, pan, offset=0, delay=0) {
+    if (!bank || !ctx) return;
+    const t=ctx.currentTime+delay, src=ctx.createBufferSource(), stereo=ctx.createStereoPanner();
+    const rate=speed*(.89+.22*Math.random());
+    const length=Math.min(duration,(.765-offset)/rate);
+    const env=gain(0,stereo);
+    src.buffer=bank; src.playbackRate.value=rate;
+    stereo.pan.value=pan; stereo.connect(mix.fx);
+    env.gain.setValueAtTime(0,t);
+    const soft=ctx.createBiquadFilter();
+    soft.type='lowpass'; soft.Q.value=.33;
+    soft.frequency.value=(index>=11?4900:3850)*(.68+Math.random()*.68);
+    env.gain.linearRampToValueAtTime(volume*vary(),t+(index>=11 ? .044 : .014));
+    env.gain.setTargetAtTime(0,t+length*.56,length*.091);
+    src.connect(soft).connect(env); src.start(t,index*.8+offset); src.stop(t+length);
+  }
+  function sand(tool,phase,weight=1) {
+    if (!ctx || $('mute').checked) return;
+    const hand=tool==='hand', heavy=tool==='excavator';
+    const scale=Math.min(1.22,Math.max(.38,weight));
+    if (phase==='slide') {
+      if(ctx.currentTime-lastSlide<.49) return;
+      lastSlide=ctx.currentTime;
+      grain(stream(),.74,.35,.118*scale,0,.11*Math.random());
+      return;
+    }
+    const f=(heavy?310:hand?1130:640)*vary();
+    if (phase==='cut') {
+      const idx=scrape[tool]();
+      const speed=heavy ? .54 : hand ? 1.03 : .79;
+      grain(idx,speed,(heavy ? .86 : hand ? .37 : .48)*vary(),hand ? .29 : .36,.05,.03*Math.random());
+      pulse(f,f*.39,heavy ? .49:.19,(bank ? .12:.235)*vary(),0,.76,.019);
+      if(!hand) pulse(heavy?112:213,93,.14,.031*vary(),.008,.96);
+    } else {
+      const spill=phase==='spill';
+      const volume=(spill ? .227 : .183)*scale*(hand ? .83 : 1);
+      grain(stream(),(heavy ? .54 : hand ? .94 : .78)*vary(),heavy ? .85 : spill ? .38+Math.random()*.23 : .32,
+        volume,spill?(hand ? .32:-.32):0,.14*Math.random());
+      if (bank && spill && Math.random()<.44) {
+        // Um segundo fio de areia às vezes se desprende no fim da descarga.
+        grain(stream(),.61,.52,volume*.49,hand ? .17 : -.22,.05,.13);
+      }
+      if (!bank) pulse(f*2.3,f*.81,.29,volume*.67,0,.81,.042);
+    }
   }
   function click() {
     pulse(1150*vary(),370,.066,.036); pulse(2180,980,.08,.11,.018,1.3);

@@ -11,7 +11,7 @@ export function createParticles(scene, heightAt, colorAt) {
   const uniforms = { light: { value: new THREE.Color(1, 1, 1) }, scale: { value: 600 } };
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     uniforms,
-    vertexShader: 'attribute float size;attribute vec3 color;uniform float scale;varying vec3 c;void main(){c=color;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=size>0.?max(1.,size*scale/-mv.z):0.;}',
+    vertexShader: 'attribute float size;attribute vec3 color;uniform float scale;varying vec3 c;void main(){c=color;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=size>0.?clamp(size*scale/max(.08,-mv.z),1.,13.):0.;}',
     fragmentShader: 'uniform vec3 light;varying vec3 c;void main(){vec2 p=gl_PointCoord-.5;if(dot(p,p)>.25)discard;gl_FragColor=vec4(c*light*(1.1-p.y*.5),1.);\n#include <colorspace_fragment>\n}',
   }));
   points.frustumCulled = false; scene.add(points);
@@ -22,15 +22,45 @@ export function createParticles(scene, heightAt, colorAt) {
   function spawn() {
     remaining = 1.6;
     const i = next = (next + 1) % MAX, g = P[i], c = palette[Math.random() * palette.length | 0];
-    col.set([c.r, c.g, c.b], i * 3); g.s = .005 + Math.random() * Math.random() * .014; g.to = null; g.wind = null;
+    col.set([c.r, c.g, c.b], i * 3); g.s = .005 + Math.random() * Math.random() * .014; g.to = null; g.bounces = 0;
     return g;
   }
-  function emit(at, vel, spread, count) {
-    for (let n = 0; n < count * 7; n++) {
-      const g = spawn();
-      g.p.set(at.x + rnd() * .22, at.y + rnd() * .12, at.z + rnd() * .22);
-      g.v.set(vel.x + rnd() * spread, vel.y + Math.random() * spread * .7, vel.z + rnd() * spread);
-      g.life = .7 + Math.random() * .8;
+  // A cor vem da camada que foi cortada. Grãos finos e pequenos torrões
+  // compartilham o mesmo buffer de pontos e reagem à inclinação local.
+  const sandColor = new THREE.Color();
+  function loose(x,y,z,vx,vy,vz,scale=1) {
+    const g=spawn(), grain=Math.random();
+    g.p.set(x,y,z); g.v.set(vx,vy,vz);
+    g.s=(.004+.013*grain*grain)*scale;
+    g.life=.55+Math.random()*.83;
+    colorAt(x,z,sandColor).multiplyScalar(.64+Math.random()*.62);
+    col.set([sandColor.r,sandColor.g,sandColor.b],next*3);
+  }
+  function trickle(x,z,dx,dz,amount) {
+    const speed=2.4+Math.min(3,amount*120);
+    for(let i=0;i<3;i++){
+      const px=x+rnd()*.115,pz=z+rnd()*.115;
+      loose(px,heightAt(px,pz)+.014,pz,dx*speed+rnd()*.14,.065,dz*speed+rnd()*.14,1.12);
+    }
+  }
+  // A borda do corte desmorona para dentro, em vez de uma explosão no centro.
+  function scrape(at,radius,amount,dir,scale) {
+    const count=Math.round(amount*scale);
+    for(let n=0;n<count;n++) {
+      const a=Math.random()*Math.PI*2, r=radius*(.43+Math.random()*.51);
+      const dx=Math.cos(a), dz=Math.sin(a), x=at.x+dx*r,z=at.z+dz*r;
+      const inward=.23+Math.random()*.62;
+      loose(x,heightAt(x,z)+.012,z,-dx*inward-dir.x*.23,.09+Math.random()*.61,
+        -dz*inward-dir.z*.23,1.14);
+    }
+  }
+  // Descarga em filete. Interpola entre duas posições da ferramenta em FPS baixo.
+  function pour(from,to,velocity,width,count) {
+    for(let n=0;n<count;n++){
+      const u=Math.random(), speed=.55+.65*Math.random(), spread=width*(.3+Math.random());
+      loose(from.x+(to.x-from.x)*u+rnd()*spread,from.y+(to.y-from.y)*u+rnd()*.035,
+        from.z+(to.z-from.z)*u+rnd()*spread,velocity.x*speed+rnd()*.34,velocity.y*speed+rnd()*.47,
+        velocity.z*speed+rnd()*.34,.82);
     }
   }
   // Grãos puxados para um bocal; "to" é o vetor do bocal, que pode se mover.
@@ -148,17 +178,22 @@ export function createParticles(scene, heightAt, colorAt) {
         g.v.multiplyScalar(Math.exp(-dt * 5)).addScaledVector(d, dt * 25 / Math.max(.32, l));
         g.v.x += d.z*dt*7; g.v.z -= d.x*dt*7; g.v.y += dt*3*Math.min(1,l);
         g.p.addScaledVector(g.v, dt);
-      } else if (g.wind) {
-        g.v.addScaledVector(g.wind, dt); g.v.y -= 8 * dt;
-        g.v.x += Math.sin(g.life * 23 + i) * dt * 4; g.v.z += Math.cos(g.life * 19 + i) * dt * 4;
-        g.v.multiplyScalar(Math.exp(-dt * .9)); g.p.addScaledVector(g.v, dt);
-        const floor = heightAt(g.p.x, g.p.z) + .008;
-        if (g.p.y < floor) { g.p.y = floor; g.v.y = Math.abs(g.v.y) * .4; g.v.x *= .75; g.v.z *= .75; }
-        if (!(i % 3) && g.life > 0) line(g.p, tail.copy(g.p).addScaledVector(g.v, -.045), streak, .95 * Math.min(1, g.life * 3));
       } else {
-        g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt);
-        const floor = heightAt(g.p.x, g.p.z) + .008;
-        if (g.p.y < floor) { g.p.y = floor; g.v.multiplyScalar(.3); g.v.y = 0; g.life = Math.min(g.life, .35); }
+        g.v.y -= 9.81*dt; g.p.addScaledVector(g.v,dt);
+        const x=g.p.x,z=g.p.z,floor=heightAt(x,z)+g.s*.44;
+        if (g.p.y <= floor) {
+          g.p.y=floor;
+          if (g.v.y < -1.2 && g.bounces++===0) {
+            g.v.y*=-.15; g.v.x*=.67; g.v.z*=.67;
+          } else {
+            const dx=(heightAt(x-.08,z)-heightAt(x+.08,z))/.16;
+            const dz=(heightAt(x,z-.08)-heightAt(x,z+.08))/.16;
+            const steepness=dx*dx+dz*dz, friction=Math.exp(-dt*(steepness>.24?3.7:14));
+            const acceleration=dt*9.81/(1+steepness);
+            g.v.set((g.v.x+dx*acceleration)*friction,0,(g.v.z+dz*acceleration)*friction);
+            if(steepness<.19) g.life=Math.min(g.life,.24);
+          }
+        }
       }
       pos[i * 3] = g.p.x; pos[i * 3 + 1] = g.p.y; pos[i * 3 + 2] = g.p.z;
       size[i] = g.life > 0 ? g.s * Math.min(1, g.life * 4) : 0;
@@ -189,7 +224,9 @@ export function createParticles(scene, heightAt, colorAt) {
   function dust(at, size) {
     for (let i = 0; i < 4; i++) {
       const d = puffs[np = (np + 1) % puffs.length];
-      d.s.position.set(at.x + (Math.random() - .5) * size, at.y + .1, at.z + (Math.random() - .5) * size);
+      const x=at.x+rnd()*size,z=at.z+rnd()*size;
+      d.s.position.set(x,heightAt(x,z)+.026,z);
+      d.dx=rnd()*.21;d.dz=rnd()*.21;
       d.life = 1; d.size = size * (.6 + Math.random() * .6); d.s.visible = true;
     }
   }
@@ -204,11 +241,11 @@ export function createParticles(scene, heightAt, colorAt) {
     }
     for (const d of puffs) {
       if (d.life <= 0) continue;
-      d.life -= dt * 1.3; d.s.scale.setScalar(d.size * (1.6 - d.life)); d.s.position.y += dt * .25;
-      d.s.material.opacity = Math.max(0, d.life) * .6; d.s.visible = d.life > 0;
+      d.life -= dt * 1.3; d.s.scale.setScalar(d.size * (1.6 - d.life)); d.s.position.y += dt*.14; d.s.position.x+=dt*d.dx; d.s.position.z+=dt*d.dz;
+      d.s.material.opacity = Math.max(0, d.life) * Math.min(1,(1-d.life)*7) * .32; d.s.visible = d.life > 0;
     }
   }
   const tint = color => { uniforms.light.value.copy(color); for (const d of puffs) d.s.material.color.copy(color); };
   const resize = h => uniforms.scale.value = h;
-  return { emit, suck, blow, spray, wind, cloud, dust, update, tint, resize };
+  return { scrape, pour, trickle, suck, blow, spray, wind, cloud, dust, update, tint, resize };
 }

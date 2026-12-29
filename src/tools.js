@@ -183,10 +183,20 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
   const models = { hand: glove(), shovel: shovel(), vacuum: nozzle(), blower: blower() };
   let level = 1;
   models.hand.scale.setScalar(1.15);
-  const loadGeo = new THREE.IcosahedronGeometry(1, 2);
+  // Base achatada, crista irregular e pequenas diferenças de tom entre grãos.
+  const loadGeo = new THREE.IcosahedronGeometry(1, 5);
   const lp = loadGeo.attributes.position;
-  for (let i = 0; i < lp.count; i++) { const k = 1 + .13 * Math.sin(lp.getX(i)*7 + lp.getZ(i)*9 + lp.getY(i)*13); lp.setXYZ(i, lp.getX(i) * k, lp.getY(i) * k, lp.getZ(i) * k); }
-  const loadMat = std('#c99255', 1);
+  const tones = new Float32Array(lp.count*3);
+  for (let i=0;i<lp.count;i++) {
+    const x=lp.getX(i), y=lp.getY(i), z=lp.getZ(i);
+    const jitter=Math.sin(x*17+z*21+y*13);
+    const k=1+.055*jitter;
+    lp.setXYZ(i,x*k,y>0 ? y*y*.85+y*.17+.053*jitter : y*.32,z*k);
+    tones.fill(.91+.13*jitter,i*3,i*3+3);
+  }
+  loadGeo.setAttribute('color',new THREE.BufferAttribute(tones,3));
+  loadGeo.computeVertexNormals();
+  const loadMat = new THREE.MeshStandardMaterial({color:'#dbad72',vertexColors:true,roughness:1});
   const loads = {};
   for (const [id, m] of Object.entries(models)) {
     scene.add(m);
@@ -358,7 +368,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       [.9,view(-.94,-.071,-1.64,.16,1.13,.63)],
       [1,null]
     ];
-    act={t:0,target,yaw,removed:0,fwd,right,flags:{},keys};
+    act={t:0,target,yaw,removed:0,volume:0,fwd,right,flags:{},keys};
     return true;
   }
 
@@ -398,29 +408,48 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       if(id==='hand') m.userData.curl(ease(clamp01((t-.28)/.23))*(1-ease(clamp01((t-.65)/.16))));
       const s = sample(act.keys, t); m.position.copy(s.p); m.quaternion.copy(s.q);
       if (!act.flags.hit && t >= .27) {
-        act.flags.hit = true; if(id==='shovel') sound.click(); particles.dust(act.target, T.radius); sound.sand(.25, 900, .22); kick(id === 'hand' ? .5 : 1);
-        particles.emit(act.target, new THREE.Vector3(0, 1.3, 0), 1.6, id === 'hand' ? 20 : 45);
+        terrain.colorAt(act.target.x,act.target.z,loadMat.color);
+        act.flags.hit = true; particles.dust(act.target, T.radius*.68); sound.sand(id,'cut'); kick(id === 'hand' ? .5 : 1);
       }
       // A areia some aos poucos, acompanhando o arrasto.
       const k = ease(clamp01((t - .3) / .24)), step = k - act.removed;
       if (step > 0) {
         act.removed = k;
         const c = act.target.clone().addScaledVector(act.fwd, T.radius * (.25 - .5 * k));
-        onRemoved(terrain.dig(c.x, c.z, T.radius, T.depth * step));
-        particles.emit(c, act.fwd.clone().multiplyScalar(-.3).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
+        const volume=terrain.dig(c.x,c.z,T.radius,T.depth*step);
+        act.volume+=volume;
+        onRemoved(volume);
+        if(volume>0) particles.scrape(c,T.radius,step,act.fwd,id==='hand'?155:310*T.radius);
       }
-      if (!act.flags.lift && t >= .4) { act.flags.lift = true; sound.sand(.45, 1700, .14); }
-      fill = t < .68 ? k : 1 - clamp01((t - .68) / .12);
+      const full = Math.PI*.5*T.radius*T.radius*T.depth;
+      const loadRatio=Math.min(1,act.volume/full);
+      const poured = ease(clamp01((t-.665)/.162));
+      const released = poured-ease(clamp01((before-.665)/.162));
+      fill = Math.cbrt(loadRatio*(1-poured));
+      if (loadRatio>0 && !act.flags.lift && t>=.4) {
+        act.flags.lift=true; sound.sand(id,'lift',T.radius*Math.sqrt(loadRatio));
+      }
       const side=id==='hand'?1:-1;
-      if (t > .53 && t < .68) particles.emit(load.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, -.2, 0), .15, 1);
-      if (t > .68 && before < .8) particles.emit(load.getWorldPosition(new THREE.Vector3()), act.right.clone().multiplyScalar(side*2.1).setY(.84), .45, Math.ceil(dt*(id==='hand'?95:240)));
-      if (!act.flags.toss && t >= .7) { act.flags.toss = true; sound.sand(.4, 2600, .09); }
+      if (t>.49 && before<.84 && loadRatio>0) {
+        const lip=m.localToWorld(new THREE.Vector3(side*size*.62,id==='hand'?-.074:.054,id==='hand'?.143:.13));
+        if (released>0) {
+          const velocity=act.right.clone().multiplyScalar(side*(id==='hand'?1.28:1.94)).setY(.53);
+          particles.pour(act.lip||lip,lip,velocity,size*1.18,Math.round(released*loadRatio*(id==='hand'?178:410)));
+        } else if (t<.665) {
+          particles.pour(act.lip||lip,lip,new THREE.Vector3(0,-.32,0),size*.42,Math.ceil(dt*145*loadRatio));
+        }
+        act.lip=lip;
+      }
+      if (loadRatio>0 && !act.flags.toss && t>=.7) {
+        act.flags.toss=true; sound.sand(id,'spill',T.radius*Math.sqrt(loadRatio));
+      }
       if (t >= 1) { act = null; onDone(); }
     }
-    if(id==='hand') load.position.set(.006,-.076,.172);
+    if(id==='hand') { load.position.set(.006,-.067,.172); load.rotation.z=Math.PI; }
     placeArm();
     load.visible = fill > .02;
-    load.scale.set(size * fill, size * .55 * fill, size * fill);
+    load.scale.set(size*fill,size*.53*fill*fill,size*fill);
+    if(id==='shovel') load.position.y=.005+.016*fill;
   }
   return { start, update, setTool, stow, get tool() { return id; }, get creditsPerVolume() { return UPGRADES[id][level - 1].credits; }, get busy() { return excavator.busy || (!!act && !act.vacuum); }, excavator };
 }
