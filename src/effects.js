@@ -127,5 +127,16 @@ export function createSound() {
     }
     hum.gain.setTargetAtTime(on ? .12 : 0, ctx.currentTime, .08);
   }
-  return { unlock, sand, clank, vacuum };
+  // Soprador: vento mais agudo e forte que o aspirador.
+  let wind;
+  function blower(on) {
+    if (!ctx) return;
+    if (!wind) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = buf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .5; g.gain.value = 0;
+      s.connect(f).connect(g).connect(ctx.destination); s.start(); wind = g;
+    }
+    wind.gain.setTargetAtTime(on ? .28 : 0, ctx.currentTime, .12);
+  }
+  return { unlock, sand, clank, vacuum, blower };
 }

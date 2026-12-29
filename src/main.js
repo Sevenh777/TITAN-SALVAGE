@@ -7,14 +7,17 @@ import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 import { createWorkshop, WORKSHOP } from './workshop.js';
 
-const VERSION = '0.8.0', KEY = 'titan-salvage:p01';
+const VERSION = '0.10.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
   ...[200, 480, 730, 1050, 1400].map((p, i) => step('shovel', i + 1, p)),
-  ...[1950, 2250, 3000, 4000].map((p, i) => step('vacuum', i + 1, p)),
-  ...[5200, 7300, 9800, 13000].map((p, i) => step('excavator', i + 1, p))];
+  ...[1950, 2250, 2700, 3200].map((p, i) => step('vacuum', i + 1, p)),
+  ...[3600, 4200, 4800].map((p, i) => step('blower', i + 1, p)),
+  ...[5000, 6000, 7500, 9000].map((p, i) => step('excavator', i + 1, p))];
 const VACUUM_STEP = STEPS.findIndex(s => s.tool === 'vacuum');
+// Saves da 0.8.0 não tinham o soprador: quem já estava na escavadeira continua nela.
+const LADDER = 2, BLOWER_STEP = STEPS.findIndex(s => s.tool === 'blower');
 const botPrice = n => Math.round(800 * 1.8 ** n);
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -88,7 +91,7 @@ function hud() {
   couldBuy = can;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, world: WORLD, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, world: WORLD, ladder: LADDER, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
 }
 function load() {
   try {
@@ -96,7 +99,7 @@ function load() {
     // Outro terreno (0.8.0): o jogo recomeça e o save anterior fica guardado numa cópia.
     if (d.world !== WORLD) { localStorage.setItem(`${KEY}:mundo${d.world ?? 1}`, JSON.stringify(d)); return; }
     terrain.load(d.sand); Object.assign(player, d.player);
-    state.credits = d.credits; state.step = d.step; state.bots = d.bots; sky.setTime(d.time);
+    state.credits = d.credits; state.step = d.ladder !== LADDER && d.step >= BLOWER_STEP ? d.step + 3 : d.step; state.bots = d.bots; sky.setTime(d.time);
     rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
   } catch {}
 }
@@ -173,7 +176,7 @@ $('buy').addEventListener('click', () => {
   const next = STEPS[state.step + 1];
   if (!next || !nearShop() || state.credits < next.price || rig.busy) return;
   state.credits -= next.price; state.step++; rig.setTool(next.tool, next.lv); hud(); save();
-  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Segure para cavar sem parar', vacuum: 'Segure para aspirar', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
+  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Segure para cavar sem parar', vacuum: 'Segure para aspirar', blower: 'Segure para soprar a areia para longe', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
 });
 $('bot').addEventListener('click', () => {
   if (!nearShop() || state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
@@ -193,6 +196,8 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
+// Link de teste: começa direto numa ferramenta, com save separado do jogo.
+if (TEST) { state.step = STEPS.findIndex(s => s.tool === TEST); rig.setTool(TEST, 1); Object.assign(player, { x: 0, z: 18, yaw: 0, pitch: -.5 }); }
 load();
 revealed = robot.revealed(terrain.heightAt);
 hud(); hintTimer = setTimeout(() => $('hint').style.opacity = 0, 6000);

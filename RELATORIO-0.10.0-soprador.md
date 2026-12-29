@@ -1,0 +1,10 @@
+# 0.10.0: soprador
+
+- Branch: `feature/soprador` (commit: ver histórico da branch). Não integrada.
+- Substitui a ideia do trator (abandonada a pedido). Fica entre o aspirador e a escavadeira, com 3 níveis.
+- Segurar na tela sopra: cone de ar, areia arremessada em arco para a frente e cratera crescendo na mira.
+- Preços do aspirador e da escavadeira reajustados para caber a etapa.
+- Save: campo novo `ladder: 2`; quem já estava na escavadeira continua nela.
+- Link de teste separado: `window.TITAN_TESTE = 'blower'`, chave `titan-salvage:teste-blower`.
+- Arquivos: `index.html`, `src/{main,tools,effects}.js`.
+- Testes (navegador emulado): soprar rende créditos (35 em 3,4 s no nível 1), cratera visível nas capturas, recarga, sem erros. Som não ouvido; sem teste em celular físico.
