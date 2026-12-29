@@ -1,0 +1,68 @@
+# TITAN: Salvage — o que é o jogo
+
+Versão descrita: 0.12.0. O nome é provisório. **O final está no último item (spoiler).**
+
+## Em uma frase
+Jogo 3D relaxante, em primeira pessoa, em que você desenterra um robô gigante no deserto e o desmonta peça por peça, evoluindo as ferramentas no caminho.
+
+## A ideia
+Começar quase sem nada diante de uma tarefa enorme e ver ela ir cedendo. Sem inimigos, cronômetro ou punição. Meta de duração: 3 a 5 horas (ainda não medida com jogadores).
+
+Feito para celular em paisagem; também roda no computador.
+
+## Como se joga
+1. **Cave** a duna. A areia removida vira créditos.
+2. **Vá até a oficina** no deserto para comprar ferramentas melhores.
+3. **Descubra o robô.** Com 98% revelado, a desmontagem é liberada.
+4. **Desmonte:** mire no ponto azul e segure. Siga a seta até a peça da vez.
+
+## Controles
+| Ação | Celular | Computador |
+| --- | --- | --- |
+| Andar | alavanca na tela | W A S D ou setas |
+| Olhar | arrastar | arrastar com o mouse |
+| Cavar ou desmontar | tocar ou segurar (age na mira) | clicar, segurar ou espaço |
+
+## Escavação
+| Ferramenta | Níveis | Como funciona |
+| --- | --- | --- |
+| Mão | 2 | um punhado por toque |
+| Pá | 5 | segure para cavar sem parar |
+| Aspirador | 4 | suga a areia |
+| Soprador | 3 | joga a areia para longe |
+| Escavadeira | 4 | mire e a concha cava |
+
+A partir do aspirador dá para comprar até 5 **robôs aspiradores**, que cavam sozinhos.
+
+## Desmontagem
+| Ferramenta | Preço | Solta |
+| --- | --- | --- |
+| Chave Phillips | grátis | parafusos |
+| Parafusadeira | 500 | porcas |
+| Furadeira | 900 | rebites |
+| Serra | 1400 | cabos |
+| Maçarico de plasma | 9000 | soldas |
+
+São 232 fixações: cabeça, pescoço, mãos, braços, ombros, pés, pernas, coxas, quadril, abdômen e peito. Muitas peças têm mais de uma camada. As peças retiradas ficam expostas ao lado da oficina.
+
+## Mundo
+Deserto com ciclo de dia e noite (um dia dura 4 minutos). O progresso é salvo no próprio navegador; "Recomeçar" apaga.
+
+## Estado atual
+Jogável do começo ao fim. Falta: refinar visual, animações e sons, ajustar preços e duração e testar o desempenho em celular.
+
+## Rodar o projeto
+HTML e JavaScript com Three.js, sem etapa de montagem. Na pasta do projeto: `python3 -m http.server` e abra `http://localhost:8000`. Precisa de internet para carregar o Three.js.
+
+| Arquivo | Parte do jogo |
+| --- | --- |
+| `src/main.js` | regras, compras, controles e salvamento |
+| `src/terrain.js`, `src/effects.js` | areia, partículas e sons |
+| `src/robot.js` | o robô |
+| `src/tools.js`, `src/excavator.js`, `src/bots.js` | escavação |
+| `src/dismantle.js` | desmontagem |
+| `src/city.js` | ato final |
+| `src/workshop.js`, `src/sky.js` | oficina, céu e luz |
+
+## Final (spoiler: não usar em divulgação)
+Desmontado o robô, você obtém o projeto do TITAN, assiste à montagem do seu próprio gigante e o pilota numa cidade, com soco, salto e raio, destruindo os prédios.
