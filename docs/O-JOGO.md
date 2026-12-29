@@ -5,6 +5,21 @@ Versão descrita: 0.12.0. O nome é provisório. **O final está no último item
 ## Em uma frase
 Jogo 3D relaxante, em primeira pessoa, em que você desenterra um robô gigante no deserto e o desmonta peça por peça, evoluindo as ferramentas no caminho.
 
+## Foco: ser um jogo satisfatório
+Este é o critério principal. Cada ação tem que dar gosto de repetir. Na dúvida entre adicionar algo novo e deixar o que existe mais gostoso, vem primeiro o mais gostoso.
+
+| Momento | O que o jogador tem que sentir |
+| --- | --- |
+| Cavar | a areia sai de verdade, se move e revela o metal aos poucos |
+| Melhorar a ferramenta | a diferença aparece na hora, no tamanho e no ritmo |
+| Desparafusar, furar, serrar | encaixe, resistência e o "soltou!", com som próprio de cada ferramenta |
+| Retirar uma peça | alívio e progresso visível no depósito |
+| Destruir a cidade | peso, impacto e exagero |
+
+Antes de dar algo por pronto, pergunte: o movimento é fluido, tem resposta na imagem e no som, e dá vontade de fazer de novo?
+
+Essa é a meta. Som e visual ainda precisam de refinamento para chegar lá.
+
 ## A ideia
 Começar quase sem nada diante de uma tarefa enorme e ver ela ir cedendo. Sem inimigos, cronômetro ou punição. Meta de duração: 3 a 5 horas (ainda não medida com jogadores).
 

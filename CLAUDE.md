@@ -2,6 +2,7 @@
 
 - Leia README.md, docs/GDD.md e PROXIMA-TAREFA.md para contexto. O GDD contém spoilers internos.
 - Este é um jogo independente. Não modifique FABRIK, FABRIK 3D ou FABRIK Agro.
+- O foco principal é o jogo ser satisfatório (ver "Foco" em docs/O-JOGO.md).
 - Priorize um loop simples, fluido, visualmente satisfatório e acessível por toque.
 - Não acrescente sistemas complexos ou dependências desnecessárias; implemente uma etapa por vez.
 - Use Three.js procedural/low-poly como proposta inicial, separando simulação, representação e interface.
