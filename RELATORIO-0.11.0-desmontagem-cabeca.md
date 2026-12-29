@@ -1,6 +1,6 @@
 # TITAN: Salvage 0.11.0 · Desmontagem da cabeça
 
-Branch: `feature/desmontagem-cabeca` (a partir de main d72e266). Não integrada.
+Branch: `feature/desmontagem-cabeca` (a partir de main d72e266). Integrada à main com aprovação do dono, que testou e confirmou que funciona.
 
 ## O que entrou
 - Com o robô 98% revelado aparece o botão "Desmontar a cabeça" (e "Voltar a escavar").

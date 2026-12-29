@@ -40,4 +40,5 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 **0.10.0 (soprador):** aprovado e integrado à principal. O trator de lâmina foi abandonado a pedido (ficou em `feature/trator`, sem integrar). Depois: desmontagem.
 
-- 0.11.0 (branch feature/desmontagem-cabeca, aguardando teste e aprovação): desmontagem da cabeça com chave Phillips, parafusadeira, furadeira e serra. Depois: resto do robô.
+- 0.11.0 integrada à main (aprovada pelo dono): desmontagem da cabeça funcionando.
+- Próximo: refinamento forte no som e no visual das ferramentas de desmontagem. Depois: resto do robô.
