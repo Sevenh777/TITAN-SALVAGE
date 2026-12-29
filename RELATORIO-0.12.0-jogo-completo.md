@@ -1,6 +1,6 @@
 # TITAN: Salvage 0.12.0 · Jogo completo (primeira versão)
 
-Branch: `feature/jogo-completo` (a partir da main 574f6c8). Não integrada. Contém o final (spoiler).
+Branch: `feature/jogo-completo` (a partir da main 574f6c8). Integrada à main com aprovação do dono. Contém o final (spoiler).
 
 ## O que entrou
 - Desmontagem do robô inteiro: 232 fixações; cabeça, pescoço, mãos, antebraços, braços, ombros, pés, pernas, coxas, quadril, abdômen e peito, em camadas.

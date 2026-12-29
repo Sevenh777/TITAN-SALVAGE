@@ -43,4 +43,5 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 - 0.11.0 integrada à main (aprovada pelo dono): desmontagem da cabeça funcionando.
 - Próximo: refinamento forte no som e no visual das ferramentas de desmontagem. Depois: resto do robô.
 
-- 0.12.0 (branch feature/jogo-completo, aguardando teste): os três atos jogáveis. Depois: refinamento geral (som, visual das ferramentas, cidade, ritmo).
+- 0.12.0 integrada à main (aprovada pelo dono): os três atos jogáveis.
+- Próximo: refinamento geral (som e visual das ferramentas, cidade, animações) e ajuste de ritmo/preços jogando de verdade.
