@@ -18,6 +18,8 @@ Definidas por Pedro Henrique em conversa de 28/12/2026. Onde houver conflito com
 - Algumas partes só saem com ferramenta específica e cara (ex.: uma serra especial).
 - Terminado o desmonte, o jogador obtém o projeto do robô e, como recompensa, pilota o gigante numa cidade e destrói tudo.
 - Jogo para relaxar, sem precisar pensar muito.
+- Celular em **paisagem**.
+- Escada de ferramentas: mão, pá, pá grande (mesma pá, pega mais areia), aspirador e robôs aspiradores autônomos.
 
 ## 1. Visão
 

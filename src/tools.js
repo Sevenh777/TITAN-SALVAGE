@@ -4,6 +4,8 @@ import * as THREE from 'three';
 export const TOOLS = {
   hand: { name: 'Mão', radius: .6, depth: .3, time: .85, reach: 4, hold: false },
   shovel: { name: 'Pá', radius: 1.05, depth: .5, time: 1.05, reach: 4.5, hold: true },
+  bigShovel: { name: 'Pá grande', radius: 1.55, depth: .65, time: 1.3, reach: 5, hold: true },
+  vacuum: { name: 'Aspirador', radius: 1.2, rate: 1.1, reach: 6, hold: true },
 };
 
 const std = (color, roughness = .7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -38,11 +40,22 @@ function shovel() {
   return g;
 }
 
+function nozzle() {
+  const g = new THREE.Group(), body = std('#3f6478', .45, .6), rim = std('#c4622d', .5, .5), dark = std('#22272b', .6, .5);
+  part(g, new THREE.CylinderGeometry(.11, .19, .22, 20, 1, true), dark, 0, .11, 0).material.side = THREE.DoubleSide;
+  part(g, new THREE.TorusGeometry(.19, .024, 8, 28), rim, 0, .01, 0, Math.PI / 2);
+  part(g, new THREE.CylinderGeometry(.085, .11, .25, 16), body, 0, .34, 0);
+  part(g, new THREE.TorusGeometry(.09, .018, 8, 20), rim, 0, .46, 0, Math.PI / 2);
+  return g;
+}
+
 const ease = t => t * t * (3 - 2 * t);
 const clamp01 = t => Math.min(1, Math.max(0, t));
 
 export function createRig(scene, camera, { terrain, particles, sound, onRemoved, onDone, kick }) {
-  const models = { hand: glove(), shovel: shovel() };
+  const models = { hand: glove(), shovel: shovel(), bigShovel: shovel(), vacuum: nozzle() };
+  models.bigShovel.scale.setScalar(1.4);
+  models.vacuum.scale.setScalar(.8);
   models.hand.scale.setScalar(1.15);
   const loadGeo = new THREE.IcosahedronGeometry(1, 2);
   const lp = loadGeo.attributes.position;
@@ -51,7 +64,7 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
   const loads = {};
   for (const [id, m] of Object.entries(models)) {
     scene.add(m);
-    loads[id] = part(m, loadGeo, loadMat, 0, id === 'hand' ? .045 : .035, id === 'hand' ? .13 : .2);
+    if (id !== 'vacuum') loads[id] = part(m, loadGeo, loadMat, 0, id === 'hand' ? .045 : .035, id === 'hand' ? .13 : .2);
   }
   let id = 'hand', act = null, idle = 0;
   // Antebraço: liga o pulso da luva ao ombro, para o braço nunca ficar solto no ar.
@@ -61,28 +74,65 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
   function placeArm() {
     const m = models[id], hand = id === 'hand' ? m : m.userData.hand;
     m.updateMatrixWorld(true);
+    arm.visible = id !== 'vacuum';
+    if (!arm.visible) return;
     hand.localToWorld(wrist.set(0, .02, .4));
     camera.localToWorld(shoulder.set(.42, -.62, .05));
     arm.position.copy(wrist).add(shoulder).multiplyScalar(.5);
     arm.scale.z = wrist.distanceTo(shoulder);
     arm.lookAt(wrist);
   }
-  const setTool = next => { id = next; act = null; for (const k in models) models[k].visible = k === id; };
+  const setTool = next => { id = next; act = null; sound.vacuum(false); for (const k in models) models[k].visible = k === id; };
   setTool('hand');
 
-  const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28] };
+  const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28], bigShovel: [.45, -.55, -1.6], vacuum: [.55, -.62, -1.6] };
   const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   function restPose() {
     const p = new THREE.Vector3(...REST[id]);
     p.x *= Math.min(1, .35 + camera.aspect * .65); // tela em pé: ferramenta mais ao centro
     p.y += Math.sin(idle * 1.8) * .008;
     camera.localToWorld(p);
-    q.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(e.set(id === 'hand' ? .18 : .1, .12, 0)));
+    q.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(e.set(id === 'hand' ? .18 : id === 'vacuum' ? .5 : .1, .12, 0)));
     return { p, q: q.clone() };
   }
   const pose = (p, pitch, yaw, roll = 0) => ({ p, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')) });
 
+  // Aspirador: age enquanto for "alimentado"; o bocal persegue o ponto mirado.
+  const hose = part(scene, new THREE.BufferGeometry(), std('#2a2f34', .7, .3), 0, 0, 0);
+  hose.castShadow = false; hose.frustumCulled = false;
+  const mouth = new THREE.Vector3(), aim = new THREE.Vector3();
+  let feed = 0, carry = 0;
+  function placeHose() {
+    hose.visible = id === 'vacuum';
+    if (!hose.visible) return;
+    const m = models.vacuum; m.updateMatrixWorld(true);
+    const a = m.localToWorld(new THREE.Vector3(0, .46, 0)), b = m.localToWorld(new THREE.Vector3(0, .9, .1));
+    const c = camera.localToWorld(new THREE.Vector3(.7, -.9, -.5)), d = camera.localToWorld(new THREE.Vector3(.5, -.8, .1));
+    hose.geometry.dispose();
+    hose.geometry = new THREE.TubeGeometry(new THREE.CubicBezierCurve3(a, b, c, d), 24, .07, 10);
+  }
+  function updateVacuum(dt) {
+    const m = models.vacuum, T = TOOLS.vacuum, on = feed > 0;
+    feed -= dt;
+    const goal = on ? aim.clone().add(new THREE.Vector3(Math.sin(idle * 23) * .02, .32, Math.cos(idle * 19) * .02)) : restPose().p;
+    const goalQ = on ? new THREE.Quaternion().setFromEuler(new THREE.Euler(.4, camera.rotation.y, 0, 'YXZ')) : restPose().q;
+    const k = 1 - Math.exp(-dt * (on ? 10 : 9));
+    if (!m.userData.placed) { m.position.copy(goal); m.quaternion.copy(goalQ); m.userData.placed = true; }
+    m.position.lerp(goal, on ? k : 1); m.quaternion.slerp(goalQ, on ? k : 1);
+    m.scale.setScalar(THREE.MathUtils.lerp(m.scale.x, on ? 1.15 : .8, k));
+    mouth.copy(m.position).y += .05;
+    sound.vacuum(on);
+    if (on && m.position.distanceTo(goal) < .8) {
+      particles.suck(aim, T.radius * .8, mouth, Math.ceil(dt * 900));
+      carry += dt;
+      if (carry >= .06) { onRemoved(terrain.dig(aim.x, aim.z, T.radius, T.rate * carry)); carry = 0; }
+      kick(.12);
+    }
+    if (!on && act) { act = null; onDone(); }
+  }
+
   function start(target) {
+    if (id === 'vacuum') { aim.copy(target); feed = Math.max(feed, .25); act ||= { vacuum: true }; return true; }
     if (act) return false;
     const yaw = camera.rotation.y;
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -113,6 +163,8 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
 
   function update(dt) {
     idle += dt;
+    if (id === 'vacuum') { updateVacuum(dt); placeArm(); placeHose(); return; }
+    hose.visible = false;
     const m = models[id], load = loads[id], size = id === 'hand' ? .085 : .15;
     let fill = 0;
     if (!act) { const r = restPose(); m.position.copy(r.p); m.quaternion.copy(r.q); }
@@ -143,5 +195,5 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
     load.visible = fill > .02;
     load.scale.set(size * fill, size * .55 * fill, size * fill);
   }
-  return { start, update, setTool, get tool() { return id; }, get busy() { return !!act; } };
+  return { start, update, setTool, get tool() { return id; }, get busy() { return !!act && !act.vacuum; } };
 }

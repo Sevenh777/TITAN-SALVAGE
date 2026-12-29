@@ -4,8 +4,12 @@ import { createRobot } from './robot.js';
 import { createParticles, createSound } from './effects.js';
 import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
+import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.2.0', KEY = 'titan-salvage:p01', PRICE = 30;
+const VERSION = '0.3.0', KEY = 'titan-salvage:p01';
+// Escada de ferramentas (preços provisórios).
+const LADDER = ['hand', 'shovel', 'bigShovel', 'vacuum'], PRICES = [0, 30, 120, 350];
+const botPrice = n => Math.round(500 * 1.6 ** n);
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
 
@@ -31,7 +35,7 @@ const particles = createParticles(scene, terrain.heightAt);
 const sound = createSound();
 
 const player = { x: 0, z: 3, yaw: 0, pitch: -.52 };
-const state = { credits: 0, shovel: false };
+const state = { credits: 0, level: 0, bots: 0 };
 let kickAmount = 0, revealed = 0;
 
 const rig = createRig(scene, camera, {
@@ -40,13 +44,20 @@ const rig = createRig(scene, camera, {
   onRemoved: v => { state.credits += v * 10; hud(); },
   onDone: () => { revealed = robot.revealed(terrain.heightAt); hud(); save(); },
 });
+let botDug = false;
+const bots = createBots(scene, { terrain, robot, particles, onRemoved: v => { if (v > 0) { state.credits += v * 10; botDug = true; hud(); } } });
+setInterval(() => { if (botDug) { botDug = false; revealed = robot.revealed(terrain.heightAt); hud(); save(); } }, 4000);
 
 function hud() {
   $('credits').textContent = Math.floor(state.credits);
   $('tool').textContent = TOOLS[rig.tool].name;
   $('pct').textContent = Math.round(revealed * 100) + '%';
-  $('buy').disabled = state.shovel || state.credits < PRICE;
-  $('buy').textContent = state.shovel ? 'Pá comprada' : `Comprar pá · ${PRICE}`;
+  const next = state.level + 1, more = next < LADDER.length;
+  $('buy').hidden = !more;
+  if (more) { $('buy').disabled = state.credits < PRICES[next]; $('buy').textContent = `Comprar ${TOOLS[LADDER[next]].name.toLowerCase()} · ${PRICES[next]}`; }
+  $('bot').hidden = state.level < LADDER.length - 1;
+  $('bot').disabled = state.bots >= MAX_BOTS || state.credits < botPrice(state.bots);
+  $('bot').textContent = state.bots >= MAX_BOTS ? `Robôs: ${state.bots} (máximo)` : `Robô aspirador (${state.bots}) · ${botPrice(state.bots)}`;
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
@@ -54,8 +65,8 @@ function save() {
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY)); if (d?.v !== 1) return;
-    terrain.load(d.sand); state.credits = d.credits; state.shovel = d.shovel; Object.assign(player, d.player); sky.setTime(d.time);
-    if (state.shovel) rig.setTool('shovel');
+    terrain.load(d.sand); state.credits = d.credits; state.level = d.level ?? (d.shovel ? 1 : 0); state.bots = d.bots ?? 0; Object.assign(player, d.player); sky.setTime(d.time);
+    rig.setTool(LADDER[state.level]); bots.setCount(state.bots);
   } catch {}
 }
 
@@ -85,6 +96,7 @@ let look = null;
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', ev => {
   sound.unlock(); if (look) return;
+  if (coarse && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, at: performance.now() };
   canvas.setPointerCapture(ev.pointerId);
 });
@@ -99,7 +111,7 @@ canvas.addEventListener('pointermove', ev => {
 });
 const release = ev => {
   if (look?.id !== ev.pointerId) return;
-  if (ev.type === 'pointerup' && !look.moved && performance.now() - look.at < 450) digAt(ev.clientX, ev.clientY);
+  if (ev.type === 'pointerup' && !look.moved && !look.digging && performance.now() - look.at < 450) digAt(ev.clientX, ev.clientY);
   look = null;
 };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
@@ -122,19 +134,26 @@ const stopStick = () => { stick.id = null; stick.x = stick.y = 0; $('knob').styl
 $('stick').addEventListener('pointerup', stopStick); $('stick').addEventListener('pointercancel', stopStick);
 
 $('buy').addEventListener('click', () => {
-  if (state.shovel || state.credits < PRICE || rig.busy) return;
-  state.credits -= PRICE; state.shovel = true; rig.setTool('shovel'); hud(); save(); hint('Agora segure para cavar sem parar');
+  const next = state.level + 1;
+  if (next >= LADDER.length || state.credits < PRICES[next] || rig.busy) return;
+  state.credits -= PRICES[next]; state.level = next; rig.setTool(LADDER[next]); hud(); save();
+  hint(LADDER[next] === 'vacuum' ? 'Segure para aspirar' : 'Segure para cavar sem parar');
+});
+$('bot').addEventListener('click', () => {
+  if (state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
+  state.credits -= botPrice(state.bots); state.bots++; bots.setCount(state.bots); hud(); save(); hint('O robô cava sozinho');
 });
 let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
-  terrain.reset(); Object.assign(state, { credits: 0, shovel: false }); Object.assign(player, { x: 0, z: 3, yaw: 0, pitch: -.52 });
+  terrain.reset(); Object.assign(state, { credits: 0, level: 0, bots: 0 }); bots.setCount(0); Object.assign(player, { x: 0, z: 3, yaw: 0, pitch: -.52 });
   rig.setTool('hand'); sky.setTime(.36); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
 });
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 78 : 68; camera.updateProjectionMatrix();
+  particles.resize(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
 }
 addEventListener('resize', resize); resize();
 
@@ -158,12 +177,12 @@ function frame(dt) {
   camera.position.set(player.x, eye + Math.sin(walk) * .025 - kickAmount * .035, player.z);
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);
   camera.updateMatrixWorld();
-  if (look && !look.moved && state.shovel && performance.now() - look.at > 300) digAt(look.x, look.y);
+  if (look && TOOLS[rig.tool].hold && (look.digging || (!look.moved && performance.now() - look.at > 250))) { look.digging = true; digAt(look.x, look.y); }
   if (keys.Space) digAt(innerWidth / 2, innerHeight / 2);
   sky.update(dt); particles.tint(sky.daylight);
-  rig.update(dt); terrain.update(); particles.update(dt);
+  rig.update(dt); bots.update(dt); terrain.update(); particles.update(dt);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), .05)));
 addEventListener('pagehide', save);
-window.__game = { version: VERSION, sky, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };
+window.__game = { version: VERSION, bots, hud, sky, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };
