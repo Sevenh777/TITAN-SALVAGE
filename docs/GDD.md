@@ -1,9 +1,23 @@
 # TITAN: Salvage — Documento de design
 
-**Revisão:** 0.1 · 28/12/2026 · **Estado:** conceito, não implementado  
+**Revisão:** 0.2 · 28/12/2026 · **Estado:** conceito, não implementado  
 **Nome provisório:** TITAN: Salvage  
 **Autor do conceito:** Pedro Henrique (Seti), em colaboração com Toff.  
 **Interno — contém a surpresa final.**
+
+## Decisões da revisão 0.2
+Definidas por Pedro Henrique em conversa de 28/12/2026. Onde houver conflito com o texto abaixo, valem estas.
+
+- Câmera em **primeira pessoa**, com visual bonito.
+- Cenário de **deserto**, com ciclo de dia e noite.
+- Escavação progressiva: começa com um clique por vez; as melhorias ampliam a forma de cavar.
+- O robô fica inteiro exposto antes de começar o desmonte.
+- Desmonte em etapas por parte (não bastam alguns parafusos para soltar uma peça grande).
+- Parte liberada vai direto para o inventário/oficina, sem queda física da peça.
+- A oficina é um menu. As peças rendem dinheiro para melhorar ferramentas.
+- Algumas partes só saem com ferramenta específica e cara (ex.: uma serra especial).
+- Terminado o desmonte, o jogador obtém o projeto do robô e, como recompensa, pilota o gigante numa cidade e destrói tudo.
+- Jogo para relaxar, sem precisar pensar muito.
 
 ## 1. Visão
 
@@ -35,7 +49,7 @@ A promessa emocional é a mudança de escala: começar minúsculo, removendo ter
 ### Ato II — Desmontar
 - Começar com ferramentas manuais, removendo fixações ou peças acessíveis.
 - Revelar progressivamente chapas, estrutura interna, pistões, engrenagens e módulos de energia.
-- Peças retiradas aparecem fisicamente e são recuperadas como materiais/sucata. A retirada deve ser legível e gratificante.
+- Peças liberadas vão direto para o inventário como materiais/sucata, com feedback visual e sonoro. A retirada deve ser legível e gratificante.
 - A venda de materiais financia ferramentas de desmonte maiores, braços robóticos, guindastes e máquinas de recuperação.
 - Uma operação automatizada aparece à vista: basta comprar o equipamento e ele trabalha nos pontos liberados, sem telas de programação.
 - Preservar o núcleo e componentes essenciais como progresso de reconstrução; vender sucata/excedentes. A regra pode ser ajustada em teste, mas nunca deixar o jogador incapaz de reconstruir por ter vendido um item obrigatório.
@@ -84,7 +98,7 @@ Contraste entre o pequeno trabalhador, o equipamento de escavação e a dimensã
 - Terreno inicial dividido em regiões/partes editáveis; consultar o mesmo estado para renderização, ferramentas e futuras colisões. Atualizar somente a região modificada em vez de reconstruir o mapa inteiro a cada quadro.
 - Colosso dividido em partes independentes com IDs, dependências visuais e estados soterrado/exposto/removido/reconstruído. Evitar milhares de malhas únicas para detalhes repetidos.
 - Estado lógico separado das malhas, da interface e da simulação. Salvar progresso, terreno modificado, peças, equipamentos e moeda de modo versionado.
-- Posição da câmera e controles precisam ser intuitivos em celular na orientação adequada; primeira etapa pode usar câmera em terceira pessoa ou perspectiva sobre a área de trabalho, a testar. Piloto do robô final pode usar terceira pessoa primeiro.
+- Posição da câmera e controles precisam ser intuitivos em celular na orientação adequada; a câmera é em primeira pessoa; no celular, testar arrastar para olhar, tocar para cavar e um controle na tela para andar. Piloto do robô final pode usar terceira pessoa primeiro.
 - Mundo maior/cidade: só renderizar e simular regiões relevantes, colisão simplificada em objetos, limitar partículas simultâneas. Validar suavidade e temperatura num Android real antes de prometer desempenho.
 - Nenhuma dependência de controle por teclado para completar tarefas no celular. Sem sistemas de física complexos antes de validar a diversão.
 - Não usar material visual ou musical protegido sem autorização/licença adequada.

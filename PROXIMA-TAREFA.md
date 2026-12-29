@@ -6,7 +6,7 @@ Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo de implem
 Construir uma página jogável 3D que prove a sensação de escavar e revelar um objeto maior que o jogador. Não criar toda a cidade, economia extensa, automação completa ou o robô pilotável.
 
 ## Entrega mínima
-- Página web responsiva com câmera legível e interação por toque/mouse.
+- Página web responsiva, câmera em primeira pessoa e interação por toque/mouse.\n- Cenário de deserto (areia). O ciclo de dia e noite pode ficar para depois.
 - Parcela pequena com solo editável e parte de um robô procedural soterrado; proporções claramente colossais.
 - Ação de remover terra na posição selecionada com feedback visual, volume removido, relevo realmente alterado e revelação gradual de superfícies metálicas.
 - Uma ferramenta inicial simples e uma melhoria de rendimento, se não bloquear o teste essencial.
