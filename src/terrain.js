@@ -76,8 +76,7 @@ export function createTerrain(scene) {
     let y = rise * (3.5 + 3 * Math.sin(x * .06 + 2 * Math.sin(z * .03)) + 2 * Math.cos(z * .08 - x * .02));
     // Chão plano em volta da oficina.
     if (z > 22) y *= Math.min(1, Math.hypot(Math.max(0, Math.abs(x) - 24), Math.max(0, z - 40)) / 14);
-    y -= .25; // fica abaixo da moldura plana: duas superfícies na mesma altura piscam
-    if (out < 1.9) y = -6; // abre espaço para a área de escavação
+    if (out < -.1) y = -6; // por baixo da área de escavação; na borda, os dois se encontram em y = 0
     fp.setY(i, y);
     tmp.copy(dry).multiplyScalar(1 + .04 * noise(x * .2, z * .2)); fc.push(tmp.r, tmp.g, tmp.b);
   }
@@ -85,10 +84,6 @@ export function createTerrain(scene) {
   far.computeVertexNormals();
   const farMesh = new THREE.Mesh(far, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
   farMesh.receiveShadow = true; scene.add(farMesh);
-  // Moldura plana que liga a área editável às dunas.
-  const skirt = new THREE.Mesh(new THREE.RingGeometry(HALF * Math.SQRT2, HALF * Math.SQRT2 + 7, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: dry, roughness: 1 }));
-  skirt.receiveShadow = true; scene.add(skirt);
 
   function blow(from, dir, width, length) { flow.uBlow.value.set(from.x, from.z, width, flow.uBlow.value.w); flow.uDir.value.set(dir.x, dir.z); flow.uLen.value = length; blowing = .12; }
   function animate(dt) {
