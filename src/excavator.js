@@ -85,11 +85,13 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
     const y = target.y - p.y + .5;
     act = { t: 0, target, removed: 0, flags: {}, keys: [
       [0, { ...arm }],
-      [.28, { yaw, r: r + .5, y: y + 1.6, curl: -.2 }],
-      [.4, { yaw, r: r + .4, y: y - .25, curl: .1 }],
-      [.62, { yaw, r: Math.max(2.2, r - 1.1), y: y - .2, curl: 1.3 }],
-      [.74, { yaw, r: r - .9, y: y + 2.1, curl: 1.4 }],
-      [.88, { yaw: yaw - 1.15, r: r - .3, y: y + 2, curl: -.9 }],
+      // curl positivo aponta os dentes para baixo (crava ou despeja); negativo recolhe a concha e segura a areia.
+      [.28, { yaw, r: r + .8, y: y + 1.6, curl: .6 }],
+      [.4, { yaw, r: r + .5, y: y - .25, curl: 1.05 }],
+      [.62, { yaw, r: Math.max(2.2, r - 1.1), y: y - .15, curl: -.35 }],
+      [.72, { yaw, r: r - .9, y: y + 2.1, curl: -.6 }],
+      [.82, { yaw: yaw - 1.15, r: r - .3, y: y + 2.1, curl: -.6 }],
+      [.92, { yaw: yaw - 1.15, r: r - .2, y: y + 2, curl: 1.35 }],
       [1, { yaw: yaw - .4, ...REST }],
     ] };
     return true;
@@ -122,9 +124,9 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
         onRemoved(terrain.dig(act.target.x, act.target.z, power.radius, power.depth * step));
         particles.emit(act.target, new THREE.Vector3(0, 1.2, 0), 2, Math.ceil(step * 90));
       }
-      fill = t < .82 ? k : 1 - clamp01((t - .82) / .08);
-      if (t > .8 && before < .93) particles.emit(load.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, -.5, 0), 1.2, 14);
-      if (!act.flags.dump && t >= .82) { act.flags.dump = true; sound.sand(.8, 900, .2); }
+      fill = t < .84 ? k : 1 - clamp01((t - .84) / .09);
+      if (t > .84 && before < .95) particles.emit(load.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, -.5, 0), 1.2, 14);
+      if (!act.flags.dump && t >= .84) { act.flags.dump = true; sound.sand(.8, 900, .2); }
       if (t >= 1) { act = null; onDone(); }
     }
     pose();

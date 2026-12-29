@@ -7,7 +7,9 @@
 - Oficina física no deserto: andar até ela para comprar as melhorias.
 - Refinamento visual (a escavadeira está muito quadrada) e das animações, principalmente a areia sendo sugada.
 
-**Robô completo:** feito na branch `feature/robo-completo`, falta aprovar. Depois: ajustar preços e refinar o modelo.
+**Robô completo (0.7.0):** aprovado e integrado à principal. Depois: ajustar preços e refinar o modelo.
+
+**Concha da escavadeira (0.7.1):** corrigida na branch `fix/concha-escavadeira`, falta aprovar.
 
 Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 

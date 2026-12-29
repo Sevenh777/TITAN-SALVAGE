@@ -6,7 +6,7 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.7.0', KEY = 'titan-salvage:p01';
+const VERSION = '0.7.1', KEY = 'titan-salvage:p01';
 // Escada de compras (preços provisórios).
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0),
