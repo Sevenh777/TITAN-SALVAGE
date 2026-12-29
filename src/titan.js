@@ -21,60 +21,77 @@ function rod(parent,a,b,r,m){
  v.position.copy(A).add(B).multiplyScalar(.5);v.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());v.castShadow=true;parent.add(v);return v;
 }
 export function makeTitan(){
- const root=new T.Group();root.name='Colosso soterrado';root.position.y=-1.65;
- // Lying supine: the chest, helmet visor and greave armor face the sky.
- plate(root,0,0,-3.8,5.8,1.7,5.6,dark,.34);
- plate(root,0,.74,-3.9,4.95,.67,3.85,armor,.24);
- plate(root,0,.99,-4.45,2.0,.36,1.75,silver,.17);
- plate(root,0,1.05,-4.45,1.4,.25,.98,dark,.12);
- for(let i=0;i<5;i++)plate(root,0,1.16,-4.8+i*.17,1.1,.05,.065,lens,.02);
+ const root=new T.Group();root.name='Titã erguido';root.position.y=-44.0;
+ const between=(a,b,w,d,m=armor)=>{
+   const A=new T.Vector3(...a),B=new T.Vector3(...b),v=plate(root,0,0,0,w,A.distanceTo(B),d,m,.28);
+   v.position.copy(A).add(B).multiplyScalar(.5);v.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());return v;
+ };
+ // Feet are bolted to the lower leg; no separate floating armor.
  for(const s of [-1,1]){
-   plate(root,s*2.0,.96,-4.1,1.22,.48,2.48,rusty,.19);
-   for(let j=0;j<5;j++)plate(root,s*1.98,1.2,-4.95+j*.31,.74,.07,.11,dark,.03);
-   plate(root,s*2.22,.65,-2.35,1.0,.56,.76,silver,.16);
-   cyl(root,s*3.1,-.05,-5.1,1.35,1.78,dark,'x');
-   cyl(root,s*3.92,-.05,-5.1,.76,.22,silver,'x');
-   plate(root,s*3.55,.56,-5,2.15,.64,2.55,armor,.23);
-   // elbow and asymmetric arms angled outward, clearly connected
-   const upper=new T.Group();upper.position.set(s*3.9,0,-3.9);upper.rotation.y=s*.36;root.add(upper);
-   plate(upper,0,0,1.15,1.68,1.26,3.55,dark,.19);
-   plate(upper,0,.55,1.0,1.45,.52,2.7,silver,.2);
-   rod(upper,[-.65,.12,-.08],[-.65,.18,2.38],.15,rusty);
-   cyl(upper,0,0,2.9,.85,1.9,dark,'x');
-   const fore=new T.Group();fore.position.set(s*5.3,.02,-.55);fore.rotation.y=s*.40;root.add(fore);
-   plate(fore,0,0,.75,1.65,1.35,2.55,dark,.18);plate(fore,0,.63,.65,1.45,.58,2.1,armor,.21);
-   for(let i=0;i<3;i++)plate(fore,0,.87,.1+i*.48,1.06,.08,.16,rusty,.04);
-   // hands: palm and distinct jointed fingers. Right knuckles are initially exposed.
-   const hand=new T.Group();hand.position.set(s*6.7,s===1?.79:0,1.6);hand.rotation.y=s*.28;root.add(hand);
-   plate(hand,0,0,0,1.85,.84,1.22,dark,.13);plate(hand,0,.47,0,1.62,.32,1.0,silver,.12);
-   for(let i=0;i<4;i++){
-     const x=(i-1.5)*.43;plate(hand,x,0,.84,.34,.48,.87,armor,.07);cyl(hand,x,0,1.24,.21,.34,dark,'x');plate(hand,x,-.08,1.49,.34,.38,.6,silver,.06);
-   }plate(hand,-s*1.05,.03,.18,.43,.54,.95,rusty,.08).rotation.y=s*.45;
-   rod(root,[s*5.65,.11,.4],[s*6.65,s===1?.78:0,1.5],.24,dark);
-   // Pelvis and legs.
-   plate(root,s*1.45,0,.05,2.15,1.4,2.35,dark,.22);plate(root,s*1.48,.6,.2,1.86,.45,1.76,armor,.18);
-   cyl(root,s*1.57,-.08,1.48,.94,1.98,dark,'x');
-   const leg=new T.Group();leg.position.set(s*1.75,-.05,1.45);leg.rotation.y=s*.085;root.add(leg);
-   plate(leg,0,0,1.75,2.13,1.48,3.8,dark,.24);plate(leg,0,.67,1.8,1.78,.55,3.4,armor,.25);
-   plate(leg,s*.55,.99,1.75,.45,.15,2.75,rusty,.07);rod(leg,[-.86,.1,.35],[-.86,.1,3.1],.18,silver);
-   cyl(leg,0,0,3.85,1.02,2.2,dark,'x');cyl(leg,s*1.12,0,3.85,.74,.22,silver,'x');
-   plate(leg,0,.65,3.9,1.62,.60,1.25,pale,.22);
-   plate(leg,0,-.06,5.92,2.16,1.42,3.7,dark,.24);plate(leg,0,.65,5.92,1.8,.55,3.32,armor,.23);
-   for(let i=0;i<5;i++)plate(leg,0,.90,5.05+i*.38,1.24,.1,.13,dark,.03);
-   plate(leg,0,-.25,8.02,2.55,1.16,2.12,dark,.18);plate(leg,0,.39,8.15,2.3,.47,1.77,silver,.16);
-   for(let j=0;j<3;j++)plate(leg,(j-1)*.68,.68,8.38,.53,.17,.71,rusty,.06);
+  const x=s*2.45;
+  plate(root,x,1.05,.8,4.35,2.1,6.0,dark,.35);
+  plate(root,x,2.02,2.06,3.9,.85,3.4,silver,.24);
+  for(let j=0;j<3;j++)plate(root,x+(j-1)*1.09,2.48,2.5,.93,.24,1.5,rusty,.1);
+  cyl(root,x,3.35,-.1,1.1,3.45,dark,'x');
+  between([x,3.4,0],[x,11.9,.25],3.75,3.55,dark);
+  plate(root,x,7.4,1.72,3.18,7.0,.8,armor,.26);
+  for(let j=0;j<7;j++)plate(root,x,4.8+j*.76,2.19,2.3,.19,.16,rusty,.055);
+  rod(root,[x-1.24,3.7,-1.35],[x-1.24,11.2,-1.35],.31,silver);
+  rod(root,[x+1.24,3.7,-1.35],[x+1.24,11.2,-1.35],.31,silver);
+  cyl(root,x,12.4,.1,1.55,4.05,dark,'x');
+  cyl(root,x+s*2.09,12.4,.1,1.0,.29,silver,'x');
+  plate(root,x,12.35,1.76,2.8,2.35,.82,pale,.22);
+  between([x,13.65,.1],[s*1.9,20.25,-.1],3.55,3.4,dark);
+  plate(root,s*2.15,17.05,1.69,2.98,5.5,.77,armor,.25);
+  rod(root,[x+s*.81,13.7,-1.1],[s*2.54,20.15,-1.1],.30,silver);
  }
- plate(root,0,-.03,-1.04,3.05,1.17,1.55,dark,.2);
- for(let i=0;i<4;i++)plate(root,0,.55,-1.55+i*.26,2.56,.23,.21,silver,.05);
- cyl(root,0,-.1,-7, .8,1.65,dark,'z');
- plate(root,0,.05,-8,3.05,1.52,2.85,dark,.24);
- plate(root,0,.61,-8.2,2.8,.74,2.5,armor,.28);
- plate(root,0,1.02,-7.93,1.97,.48,.82,dark,.13);
- plate(root,0,1.27,-7.93,1.73,.07,.42,lens,.04);
+ plate(root,0,21,0,7.1,2.45,4.45,dark,.35);plate(root,0,21.4,2.15,6.0,1.6,.75,silver,.18);
+ plate(root,0,23.1,0,4.6,1.5,3.1,dark,.23);
+ for(let i=0;i<3;i++)plate(root,0,22.67+i*.43,1.77,3.6,.23,.34,rusty,.06);
+ plate(root,0,26.75,0,8.0,6.2,4.6,dark,.45);
+ plate(root,0,26.9,2.32,7.0,5.15,.75,armor,.24);
+ plate(root,0,27.7,2.76,3.0,3.45,.56,silver,.22);
+ plate(root,0,27.7,3.1,2.1,2.15,.35,dark,.17);
+ for(let j=0;j<5;j++)plate(root,0,27.03+j*.34,3.31,1.55,.11,.07,lens,.035);
  for(const s of [-1,1]){
-   cyl(root,s*1.58,.14,-8.1,.49,.33,silver,'x');
-   plate(root,s*.96,.99,-8.77,.51,.17,.64,rusty,.07);
+  plate(root,s*2.72,27.05,2.79,1.35,3.56,.44,rusty,.16);
+  for(let j=0;j<5;j++)plate(root,s*2.72,25.76+j*.51,3.04,.96,.13,.12,dark,.045);
+  cyl(root,s*4.35,28.3,0,1.35,2.1,dark,'x');cyl(root,s*5.32,28.3,0,1.02,.27,silver,'x');
+  plate(root,s*4.8,28.6,0,2.72,2.35,4.15,armor,.34);
  }
+ // Helmet faces the player on +Z.
+ cyl(root,0,30.65,0,1.03,1.7,dark);
+ plate(root,0,32.43,.15,4.15,3.2,3.45,dark,.34);
+ plate(root,0,32.69,.3,3.7,2.9,3.04,armor,.30);
+ plate(root,0,32.7,2.04,3.15,1.1,.4,dark,.18);
+ plate(root,0,32.73,2.31,2.83,.50,.12,lens,.065);
+ for(const s of [-1,1]){cyl(root,s*2.04,32.45,.15,.8,.38,silver,'x');plate(root,s*.9,33.95,.58,.64,.22,1.4,rusty,.09)}
+ // Left arm hangs beside the body.
+ between([-5.3,28,0],[-6.4,21.4,.25],2.9,3.3,dark);between([-5.3,27.8,1.54],[-6.4,21.7,1.75],2.48,.7,armor);
+ cyl(root,-6.4,21.3,.25,1.28,3.05,dark,'x');
+ between([-6.4,20.1,.25],[-6.9,15.6,.45],2.7,3.0,dark);
+ plate(root,-6.72,17.9,1.83,2.35,4.1,.75,silver,.24);
+ plate(root,-6.9,14.7,.65,2.8,1.75,1.65,dark,.22);
+ for(let j=0;j<4;j++){const xx=-7.86+j*.61;plate(root,xx,13.54,.65,.51,1.12,.55,armor,.08);cyl(root,xx,13.04,.65,.28,.53,dark,'x');plate(root,xx,12.55,.75,.5,.65,.49,silver,.08);}
+ // Raised right arm: upper segment, elbow, forearm and an extended index finger.
+ between([5.13,28.4,0],[6.83,35.0,.15],2.9,3.2,dark);
+ between([5.22,28.9,1.57],[6.78,34.5,1.7],2.45,.74,armor);
+ rod(root,[5.6,29.0,-1.35],[7.14,34.55,-1.25],.30,silver);
+ cyl(root,6.83,35.1,.15,1.20,3.18,dark,'x');cyl(root,8.49,35.1,.15,.79,.20,silver,'x');
+ between([6.9,36.2,.15],[7.65,40.0,.40],2.65,2.65,dark);
+ between([6.95,36.45,1.52],[7.61,39.8,1.67],2.18,.61,silver);
+ for(let j=0;j<3;j++)plate(root,7.25+j*.12,36.9+j*.85,1.92,1.47,.14,.14,rusty,.04);
+ cyl(root,7.66,40.3,.42,.87,2.8,dark,'x');
+ plate(root,7.75,41.43,.42,2.75,1.9,1.6,armor,.25);
+ plate(root,7.75,41.43,1.25,2.38,1.42,.24,silver,.09);
+ for(let j=0;j<4;j++){
+  const xx=6.79+j*.63, ext=j===1?1:0;
+  plate(root,xx,42.84,.42,.53,1.25,.64,dark,.09);
+  cyl(root,xx,43.46,.42,.31,.55,dark,'x');
+  plate(root,xx,43.86+ext*.27,.42,.53,.85+ext*.55,.57,armor,.09);
+  if(ext)plate(root,xx,44.76,.42,.48,.62,.56,silver,.085);
+ }
+ plate(root,9.1,41.9,.48,.65,1.68,.75,rusty,.13).rotation.z=-.40;
  root.updateMatrixWorld(true);return root;
 }
 export function makeWorker(){
