@@ -221,6 +221,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     if(leftArm.visible) connect(leftArm,m.userData.left,-1);
     connect(arm,id==='hand'?m:m.userData.hand,1);
   }
+  let stowed = false;
   const setTool = (next, lv = 1) => {
     id = next; level = lv; act = null;
     const up = UPGRADES[id]?.[lv - 1];
@@ -229,7 +230,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       if (id === 'excavator') excavator.upgrade(up);
       else { models[id].scale.setScalar(id==='shovel'?1:up.size);
         if(id==='shovel') models.shovel.userData.blade.scale.x=up.size; models[id].userData.tint.color.set(up.color); }
-    } sound.vacuum(false); sound.blower(false); feed = 0; excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
+    } sound.vacuum(false); sound.blower(false); feed = 0; excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = !stowed && k === id; };
   setTool('hand');
 
   const REST = { hand: [.34, -.226, -.86], shovel: [-.63, -.19, -1.7], vacuum: [.55, -.62, -1.6], blower: [.34, -.34, -1.25] };
@@ -346,10 +347,12 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       [1,null]
     ] : [
       [0,restPose(true)],
-      [.17,view(-.28,.135,-1.89,.23,.6,-.08)],
-      [.32,view(0,-.04,-2.02,.105,.39,.04)],
-      [.5,view(-.085,-.17,-1.87,.23,.49,.03)],
-      [.65,view(-.27,.068,-1.66,.32,.68,.13)],
+      // Crava perto, empurra sob a areia e baixa a empunhadura para erguer a lâmina.
+      [.15,view(-.21,.089,-1.61,.14,.62,-.065)],
+      [.285,view(.068,-.112,-1.735,-.09,.44,.01)],
+      [.42,view(-.043,-.152,-1.993,.026,.405,.02)],
+      [.535,view(-.154,-.096,-2.154,.178,.465,.036)],
+      [.655,view(-.31,.097,-1.752,.374,.67,.1)],
       [.79,view(-.87,.21,-1.57,.29,1.03,1.31)],
       [.9,view(-.94,-.071,-1.64,.16,1.13,.63)],
       [1,null]
@@ -369,7 +372,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
   }
 
   // Durante a desmontagem a ferramenta de escavar fica guardada.
-  let stowed = false;
+
   function stow(on) {
     if (on === stowed) return;
     stowed = on; feed = 0; act = null; sound.vacuum(false); sound.blower(false);
@@ -401,11 +404,12 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       const k = ease(clamp01((t - .3) / .24)), step = k - act.removed;
       if (step > 0) {
         act.removed = k;
-        const c = act.target.clone().addScaledVector(act.fwd, T.radius * (.25 - .5 * k));
+        const direction = id === 'shovel' ? 1 : -1;
+        const c = act.target.clone().addScaledVector(act.fwd, direction * T.radius * (.5 * k - .25));
         onRemoved(terrain.dig(c.x, c.z, T.radius, T.depth * step));
-        particles.emit(c, act.fwd.clone().multiplyScalar(-.3).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
+        particles.emit(c, act.fwd.clone().multiplyScalar(.3 * direction).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
       }
-      if (!act.flags.lift && t >= .4) { act.flags.lift = true; sound.sand(.45, 1700, .14); }
+      if (!act.flags.lift && t >= (id === 'shovel' ? .535 : .4)) { act.flags.lift = true; sound.sand(.45, 1700, .14); }
       fill = t < .68 ? k : 1 - clamp01((t - .68) / .12);
       const side=id==='hand'?1:-1;
       if (t > .53 && t < .68) particles.emit(load.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, -.2, 0), .15, 1);

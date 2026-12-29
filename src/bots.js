@@ -4,7 +4,7 @@ import { FLOOR } from './terrain.js';
 
 export const MAX_BOTS = 5;
 
-function model() {
+export function botModel() {
   const g = new THREE.Group();
   const std = (color, m = .6) => new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: m });
   const add = (geo, mat, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = true; g.add(o); return o; };
@@ -39,7 +39,7 @@ export function createBots(scene, { terrain, robot, particles, onRemoved }) {
   }
   function add() {
     if (bots.length >= MAX_BOTS) return;
-    const g = model(), x = -4 + bots.length * 2;
+    const g = botModel(), x = -4 + bots.length * 2;
     g.position.set(x, terrain.heightAt(x, 14), 14); scene.add(g);
     bots.push({ g, target: null, work: 0, tick: 0, mouth: new THREE.Vector3() });
   }

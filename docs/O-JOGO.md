@@ -27,7 +27,7 @@ Feito para celular em paisagem; também roda no computador.
 
 ## Como se joga
 1. **Cave** a duna. A areia removida vira créditos.
-2. **Vá até a oficina** no deserto para comprar ferramentas melhores.
+2. **Vá até a oficina** no deserto para comprar ferramentas melhores. Toque nos produtos para consultar preços e disponibilidade. Confirme no botão da loja. A escavadeira fica em exposição como maquete no anexo.
 3. **Descubra o robô.** Com 98% revelado, a desmontagem é liberada.
 4. **Desmonte:** mire no ponto azul e segure. Siga a seta até a peça da vez.
 

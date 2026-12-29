@@ -12,7 +12,7 @@ import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.13.1', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.14.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -44,7 +44,7 @@ scene.environment = reflections();
 const terrain = createTerrain(scene);
 const landscape = horizon(scene,terrain);
 const robot = createRobot(scene);
-createWorkshop(scene);
+const workshop=createWorkshop(scene);
 const particles = createParticles(scene, terrain.heightAt, terrain.colorAt);
 const sound = createSound();
 const options = $('options');
@@ -116,6 +116,7 @@ let couldBuy = false;
 // Seta e distância até a oficina; a loja só abre lá.
 function guide() {
   const near = nearShop(), dx = WORKSHOP.x - player.x, dz = WORKSHOP.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  if(near && $('shop').hidden)hint('Toque nos produtos para consultar os preços');
   $('shop').hidden = !near;
   $('arrow').style.transform = `rotate(${Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos)}rad)`;
   $('arrow').hidden = near;
@@ -144,7 +145,7 @@ function hud() {
   const next = STEPS[state.step + 1];
   $('buy').hidden = !next;
   if (next) {
-    const name = TOOLS[next.tool].name.toLowerCase();
+    const name = next.tool === 'hand' ? 'luva' : TOOLS[next.tool].name.toLowerCase();
     $('buy').disabled = state.credits < next.price;
     $('buy').textContent = next.lv > 1 ? `Melhorar ${name} (nível ${next.lv}) · ${next.price}` : `Comprar ${name} · ${next.price}`;
   }
@@ -159,6 +160,18 @@ function hud() {
   const kit = dismantle.nextKit;
   $('kit').hidden = !kit || (revealed < UNLOCK && !dismantling);
   if (kit) { $('kit').disabled = state.credits < kit.price; $('kit').textContent = `Comprar ${kit.name.toLowerCase()} · ${kit.price}`; }
+  // Etiquetas e botões leem a mesma ordem de compra.
+  const items={};
+  for(const tool of Object.keys(TOOLS)){
+    const sale=STEPS.find((s,i)=>s.tool===tool && i>state.step);
+    const name=tool==='hand'?'Luva':TOOLS[tool].name;
+    items[tool]={name:name+(sale?' N'+sale.lv:''),price:sale?.price,
+      status:!sale?'Adquirido':sale===next?'À venda':'Bloqueado'};
+  }
+  items.bot={name:'Robô aspirador',price:state.bots<MAX_BOTS?botPrice(state.bots):0,
+    status:state.bots>=MAX_BOTS?'Máximo':$('bot').hidden?'Bloqueado':'À venda'};
+  items.kit={name:kit?.name||'Desmontagem',price:kit?.price,status:!kit?'Completo':$('kit').hidden?'Bloqueado':'À venda'};
+  workshop.refresh(items);
   const can = !!affordable();
   if (can && !couldBuy && !nearShop()) hint('Créditos para melhorar: vá até a oficina');
   couldBuy = can;
@@ -224,7 +237,14 @@ canvas.addEventListener('pointermove', ev => {
 const release = ev => {
   const f = fingers.get(ev.pointerId); if (!f) return;
   fingers.delete(ev.pointerId);
-  if (ev.type === 'pointerup' && !city.active && !f.moved && !f.digging && performance.now() - f.at < 450) digAim();
+  if (ev.type === 'pointerup' && !city.active && !f.moved && !f.digging && performance.now() - f.at < 450) {
+    if(nearShop()){
+      ray.setFromCamera(new THREE.Vector2(ev.clientX/innerWidth*2-1,1-ev.clientY/innerHeight*2),camera);
+      const detail=workshop.inspect(ray.ray);
+      if(detail)return hint(detail);
+    }
+    digAim();
+  }
 };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
 addEventListener('blur', () => fingers.clear());
@@ -314,9 +334,11 @@ function frame(dt) {
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   player.x = Math.min(22, Math.max(-22, player.x + (-sin * f + cos * s) * speed));
   player.z = Math.min(36, Math.max(-22, player.z + (-cos * f - sin * s) * speed));
+  const floor=workshop.walk(player);
+  workshop.update(player,dt);
   if (f || s) walk += dt * 9;
   const sand = terrain.heightAt(player.x, player.z), steel = robot.topAt(player.x, player.z);
-  let ground = Math.max(sand, steel);
+  let ground = Math.max(sand, steel, floor);
   sound.walk(dt, !!(f || s), steel > sand);
   // Na desmontagem, um andaime imaginário põe a visão acima da peça da vez.
   const t = dismantling && dismantle.nearest(player.x, player.z);
@@ -327,6 +349,7 @@ function frame(dt) {
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);
   camera.updateMatrixWorld();
   guide();
+  if(!rig.busy)rig.stow(dismantling || (nearShop() && cos<-.12 && player.z<32));
   const held = [...fingers.values()].find(g => g.digging || (!g.moved && performance.now() - g.at > 250));
   if (dismantling) { if (held) held.digging = true; }
   else {

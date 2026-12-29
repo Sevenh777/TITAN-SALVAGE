@@ -52,3 +52,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Horizonte · 0.13.1
 - Na branch `feature/horizonte-0.13.0` do PR #3, testar no celular a pegada da pá em movimento e o fechamento dos dedos ao juntar areia. Aguardar aprovação para mesclar.
+
+## Oficina · 0.14.0
+- Branch `feature/horizonte-0.13.0`, PR #3. Conferir a aproximação da duna, a leitura das placas e o toque nos produtos em Android físico, de dia e à noite. Mescla pendente de aprovação.
