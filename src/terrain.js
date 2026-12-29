@@ -1,6 +1,6 @@
 // Estado e malha da areia: um campo de alturas editável.
 import * as THREE from 'three';
-export const SIZE = 30, N = 200, CELL = SIZE / N, FLOOR = -4;
+export const SIZE = 48, N = 256, CELL = SIZE / N, FLOOR = -4;
 const V = N + 1, HALF = SIZE / 2;
 
 export const noise = (x, z) => Math.sin(x * .7 + z * .33) * Math.cos(z * .55 - x * .21) + .5 * Math.sin(x * 1.9 - z * 1.3);
@@ -29,7 +29,7 @@ export function createTerrain(scene) {
   const col = new THREE.BufferAttribute(new Float32Array(V * V * 3), 3);
   geo.setAttribute('color', col);
   const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 14);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 22);
 
   const dry = new THREE.Color('#e3b271'), damp = new THREE.Color('#9a6436'), tmp = new THREE.Color();
   const map = grainTexture();
@@ -58,9 +58,12 @@ export function createTerrain(scene) {
     new THREE.MeshStandardMaterial({ color: dry, roughness: 1 }));
   skirt.receiveShadow = true; scene.add(skirt);
 
-  let dirty = true;
+  let dirty = true, box = [0, N, 0, N];
+  const mark = (i, j) => { box[0] = Math.min(box[0], i); box[1] = Math.max(box[1], i); box[2] = Math.min(box[2], j); box[3] = Math.max(box[3], j); };
+  const clean = () => box = [N, 0, N, 0];
   const xOf = i => -HALF + i * CELL;
   function paint(k, x, z) {
+    mark(k % V, (k / V) | 0);
     const depth = Math.min(1, Math.max(0, -h[k] / 2.5));
     tmp.copy(dry).lerp(damp, depth).multiplyScalar(1 + .05 * noise(x * 3, z * 3 + h[k] * 9));
     col.setXYZ(k, tmp.r, tmp.g, tmp.b);
@@ -125,7 +128,15 @@ export function createTerrain(scene) {
   function update() {
     if (slide) relax();
     if (!dirty) return;
-    pos.needsUpdate = col.needsUpdate = true; geo.computeVertexNormals(); dirty = false;
+    const nor = geo.attributes.normal, [i0, i1, j0, j1] = box;
+    for (let j = Math.max(0, j0 - 1); j <= Math.min(N, j1 + 1); j++)
+      for (let i = Math.max(0, i0 - 1); i <= Math.min(N, i1 + 1); i++) {
+        const k = j * V + i;
+        const nx = h[i > 0 ? k - 1 : k] - h[i < N ? k + 1 : k], nz = h[j > 0 ? k - V : k] - h[j < N ? k + V : k];
+        const l = Math.hypot(nx, 2 * CELL, nz);
+        nor.setXYZ(k, nx / l, 2 * CELL / l, nz / l);
+      }
+    pos.needsUpdate = col.needsUpdate = nor.needsUpdate = true; clean(); dirty = false;
   }
 
   // Interseção raio x campo de alturas.

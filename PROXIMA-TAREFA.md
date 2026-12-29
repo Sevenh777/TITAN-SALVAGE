@@ -7,7 +7,7 @@
 - Oficina física no deserto: andar até ela para comprar as melhorias.
 - Refinamento visual (a escavadeira está muito quadrada) e das animações, principalmente a areia sendo sugada.
 
-**Limitação conhecida:** o robô tem só cabeça, ombros, peito e braços (parciais). "Revelado 100%" se refere a essa parte; o corpo inteiro ainda não foi modelado.
+**Robô completo:** feito na branch `feature/robo-completo`, falta aprovar. Depois: ajustar preços e refinar o modelo.
 
 Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 

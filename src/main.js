@@ -6,7 +6,7 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.6.0', KEY = 'titan-salvage:p01';
+const VERSION = '0.7.0', KEY = 'titan-salvage:p01';
 // Escada de compras (preços provisórios).
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0),
@@ -41,7 +41,8 @@ const robot = createRobot(scene);
 const particles = createParticles(scene, terrain.heightAt);
 const sound = createSound();
 
-const player = { x: 0, z: 3, yaw: 0, pitch: -.52 };
+const START = { x: 0, z: 16.5, yaw: 0, pitch: -.45 }, WORLD = 2; // versão do terreno salvo
+const player = { ...START };
 const state = { credits: 0, step: 0, bots: 0 };
 let kickAmount = 0, revealed = 0;
 
@@ -71,12 +72,13 @@ function hud() {
   $('bot').textContent = state.bots >= MAX_BOTS ? `Robôs: ${state.bots} (máximo)` : `Robô aspirador (${state.bots}) · ${botPrice(state.bots)}`;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, world: WORLD, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY)); if (d?.v !== 1) return;
-    terrain.load(d.sand); state.credits = d.credits; state.step = d.step ?? OLD_LEVELS[d.level ?? (d.shovel ? 1 : 0)] ?? 0; state.bots = d.bots ?? 0; Object.assign(player, d.player); sky.setTime(d.time);
+    if (d.world === WORLD) { terrain.load(d.sand); Object.assign(player, d.player); }
+    state.credits = d.credits; state.step = d.step ?? OLD_LEVELS[d.level ?? (d.shovel ? 1 : 0)] ?? 0; state.bots = d.bots ?? 0; sky.setTime(d.time);
     rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
   } catch {}
 }
@@ -162,7 +164,7 @@ $('bot').addEventListener('click', () => {
 let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
-  terrain.reset(); Object.assign(state, { credits: 0, step: 0, bots: 0 }); bots.setCount(0); Object.assign(player, { x: 0, z: 3, yaw: 0, pitch: -.52 });
+  terrain.reset(); Object.assign(state, { credits: 0, step: 0, bots: 0 }); bots.setCount(0); Object.assign(player, START);
   rig.setTool('hand'); sky.setTime(.36); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
 });
 
@@ -184,8 +186,8 @@ function frame(dt) {
   const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
   const speed = 3.2 * dt / Math.max(1, Math.hypot(f, s));
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  player.x = Math.min(13, Math.max(-13, player.x + (-sin * f + cos * s) * speed));
-  player.z = Math.min(13, Math.max(-13, player.z + (-cos * f - sin * s) * speed));
+  player.x = Math.min(22, Math.max(-22, player.x + (-sin * f + cos * s) * speed));
+  player.z = Math.min(22, Math.max(-22, player.z + (-cos * f - sin * s) * speed));
   if (f || s) walk += dt * 9;
   const ground = Math.max(terrain.heightAt(player.x, player.z), robot.topAt(player.x, player.z));
   eye += (ground + 1.65 - eye) * Math.min(1, dt * 8);
@@ -196,7 +198,7 @@ function frame(dt) {
   if (TOOLS[rig.tool].hold) for (const g of fingers.values())
     if (g.digging || (!g.moved && performance.now() - g.at > 250)) { g.digging = true; digAim(); break; }
   if (keys.Space) digAim();
-  sky.update(dt); particles.tint(sky.daylight);
+  sky.update(dt); sky.follow(player.x, player.z); particles.tint(sky.daylight);
   rig.update(dt); bots.update(dt); terrain.update(); particles.update(dt);
   renderer.render(scene, camera);
 }

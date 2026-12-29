@@ -23,7 +23,7 @@ export function createBots(scene, { terrain, robot, particles, onRemoved }) {
   function pickTarget(bot) {
     let best = null, score = -Infinity;
     for (let i = 0; i < 24; i++) {
-      const x = -7 + Math.random() * 14, z = -7 + Math.random() * 9, h = terrain.heightAt(x, z);
+      const x = -10 + Math.random() * 20, z = -19 + Math.random() * 33, h = terrain.heightAt(x, z);
       if (h < FLOOR + .15 || robot.topAt(x, z) > h - .15) continue;
       const near = bots.some(o => o !== bot && o.target && Math.hypot(o.target.x - x, o.target.z - z) < 2);
       const s = h - (near ? 2 : 0) - Math.hypot(x - bot.g.position.x, z - bot.g.position.z) * .05;
@@ -34,7 +34,7 @@ export function createBots(scene, { terrain, robot, particles, onRemoved }) {
   function add() {
     if (bots.length >= MAX_BOTS) return;
     const g = model(), x = -4 + bots.length * 2;
-    g.position.set(x, terrain.heightAt(x, 3.5), 3.5); scene.add(g);
+    g.position.set(x, terrain.heightAt(x, 14), 14); scene.add(g);
     bots.push({ g, target: null, work: 0, tick: 0, mouth: new THREE.Vector3() });
   }
   function setCount(n) {
