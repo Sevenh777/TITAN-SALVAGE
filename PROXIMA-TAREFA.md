@@ -58,3 +58,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Oficina · 0.14.1
 - O movimento indicado como invertido era o da mão. Conferir no celular o giro do pulso com o polegar para cima. A pá voltou ao ciclo de 0.13.1.
+
+## Controle e rendimento · 0.14.2
+- PR #3, branch `feature/horizonte-0.13.0`. Conferir no Android o toque curto, a soltura com o analógico ativo e a troca de aplicativo. Avaliar a duração da progressão com os novos rendimentos antes de mesclar.

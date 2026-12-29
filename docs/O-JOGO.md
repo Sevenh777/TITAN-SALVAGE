@@ -26,7 +26,7 @@ Começar quase sem nada diante de uma tarefa enorme e ver ela ir cedendo. Sem in
 Feito para celular em paisagem; também roda no computador.
 
 ## Como se joga
-1. **Cave** a duna. A areia removida vira créditos.
+1. **Cave** a duna. A areia removida vira créditos. Cada nível manual aumenta o rendimento por volume em 0,5 crédito, de 10 até 18,5. Os robôs autônomos continuam em 10.
 2. **Vá até a oficina** no deserto para comprar ferramentas melhores. Toque nos produtos para consultar preços e disponibilidade. Confirme no botão da loja. A escavadeira fica em exposição como maquete no anexo.
 3. **Descubra o robô.** Com 98% revelado, a desmontagem é liberada.
 4. **Desmonte:** mire no ponto azul e segure. Siga a seta até a peça da vez.
@@ -42,7 +42,7 @@ Feito para celular em paisagem; também roda no computador.
 | Ferramenta | Níveis | Como funciona |
 | --- | --- | --- |
 | Mão | 2 | um punhado por toque |
-| Pá | 5 | segure para cavar sem parar |
+| Pá | 5 | toque para uma cavada ou mantenha pressionado para repetir. Ao soltar, conclui a cavada atual |
 | Aspirador | 4 | suga a areia |
 | Soprador | 3 | joga a areia para longe |
 | Escavadeira | 4 | mire e a concha cava |

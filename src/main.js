@@ -12,7 +12,7 @@ import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.14.1', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.14.2', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -49,8 +49,7 @@ const particles = createParticles(scene, terrain.heightAt, terrain.colorAt);
 const sound = createSound();
 const options = $('options');
 $('menu').onclick = () => {
-  fingers.clear(); stopStick(); sound.motor(0); sound.vacuum(false); sound.blower(false);
-  for (const k in keys) keys[k] = false;
+  clearInput(); sound.motor(0); sound.vacuum(false); sound.blower(false);
   options.showModal();
 };
 $('close').onclick = () => options.close();
@@ -81,7 +80,13 @@ function showGain() {
 const rig = createRig(scene, camera, {
   terrain, robot, particles, sound,
   kick: a => kickAmount = a,
-  onRemoved: v => { collected += Math.floor(state.credits+v*10)-Math.floor(state.credits); state.credits += v * 10; hud(); },
+  onRemoved: v => {
+    if (v <= 0) return;
+    const gain = v * rig.creditsPerVolume;
+    collected += Math.floor(state.credits + gain) - Math.floor(state.credits);
+    state.credits += gain;
+    hud();
+  },
   onDone: () => { showGain(); revealed = robot.revealed(terrain.heightAt); hud(); save(); },
 });
 let botDug = false;
@@ -103,9 +108,10 @@ const city = createCity(renderer, scene.environment, robot.parts, sound, () => {
 function goCity(assemble) {
   if (dismantling) setMode(false);
   rig.stow(true); sound.motor(0);
-  document.body.classList.add('city'); fingers.clear(); city.enter(assemble);
+  document.body.classList.add('city'); clearInput(); city.enter(assemble);
 }
 function setMode(on) {
+  clearDig();
   dismantling = on; rig.stow(on); dismantle.setActive(on); hud();
 }
 const distance = () => Math.hypot(WORKSHOP.x - player.x, WORKSHOP.z - player.z);
@@ -220,12 +226,14 @@ const digAim = () => digAt(innerWidth / 2, innerHeight / 2);
 const fingers = new Map();
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
   sound.unlock();
-  fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, digging: false, at: performance.now() });
+  fingers.set(ev.pointerId, { type: ev.pointerType, x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, digging: false, at: performance.now() });
   try { canvas.setPointerCapture(ev.pointerId); } catch {}
 });
 canvas.addEventListener('pointermove', ev => {
   const f = fingers.get(ev.pointerId); if (!f) return;
+  if (!(ev.buttons & 1)) { fingers.delete(ev.pointerId); return; }
   if (Math.hypot(ev.clientX - f.sx, ev.clientY - f.sy) > 10) f.moved = true;
   if (f.moved) {
     if (city.active) city.look((ev.clientX - f.x) * .0045);
@@ -246,19 +254,45 @@ const release = ev => {
     digAim();
   }
 };
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
-addEventListener('blur', () => fingers.clear());
-document.addEventListener('visibilitychange', () => fingers.clear());
+// A soltura pode chegar fora do canvas ou sobre um botão da oficina.
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  window.addEventListener(type, release, true);
+canvas.addEventListener('pointerleave', ev => {
+  if (!canvas.hasPointerCapture(ev.pointerId)) fingers.delete(ev.pointerId);
+});
+function clearDig() {
+  fingers.clear();
+  keys.Space = false;
+}
+function clearInput() {
+  clearDig();
+  stopStick();
+  for (const k in keys) keys[k] = false;
+}
+for (const type of ['blur','pagehide']) window.addEventListener(type, clearInput);
+document.addEventListener('visibilitychange', clearInput);
+for (const type of ['touchend','touchcancel']) window.addEventListener(type, ev => {
+  if (!ev.touches.length) for (const [id,f] of fingers)
+    if (f.type === 'touch') fingers.delete(id);
+}, {capture:true, passive:true});
+
+function heldPointer() {
+  for (const [id,f] of fingers) {
+    // Só repetir enquanto o navegador confirma a captura desse contato.
+    if (!canvas.hasPointerCapture(id)) continue;
+    if (f.digging || (!f.moved && performance.now() - f.at > 250)) return f;
+  }
+}
 
 const keys = {};
 addEventListener('keydown', e => {
   if (options.open) return;
   if (e.code === 'Escape') return $('menu').click();
-  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'Space') { e.preventDefault(); if (e.repeat) return; }
   keys[e.code] = true;
 });
 addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
 
 const stick = { id: null, x: 0, y: 0 };
 function moveStick(ev) {
@@ -275,8 +309,9 @@ $('stick').addEventListener('pointerup', stopStick); $('stick').addEventListener
 $('buy').addEventListener('click', () => {
   const next = STEPS[state.step + 1];
   if (!next || !nearShop() || state.credits < next.price || rig.busy) return;
+  clearDig();
   sound.release(1); state.credits -= next.price; state.step++; rig.setTool(next.tool, next.lv); hud(); save();
-  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Segure para cavar sem parar', vacuum: 'Segure para aspirar', blower: 'Segure para soprar a areia para longe', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
+  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Toque para uma pá ou segure para repetir', vacuum: 'Segure para aspirar', blower: 'Segure para soprar a areia para longe', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
 });
 $('mode').addEventListener('click', () => { setMode(!dismantling); hint(dismantling ? 'Mire num ponto azul e segure' : 'Ferramenta de escavar de volta'); });
 $('kit').addEventListener('click', () => {
@@ -350,7 +385,7 @@ function frame(dt) {
   camera.updateMatrixWorld();
   guide();
   if(!rig.busy)rig.stow(dismantling || (nearShop() && cos<-.12 && player.z<32));
-  const held = [...fingers.values()].find(g => g.digging || (!g.moved && performance.now() - g.at > 250));
+  const held = heldPointer();
   if (dismantling) { if (held) held.digging = true; }
   else {
     if (held && TOOLS[rig.tool].hold) { held.digging = true; digAim(); }

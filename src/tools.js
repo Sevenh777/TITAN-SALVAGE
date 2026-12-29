@@ -15,32 +15,32 @@ export const TOOLS = {
 // Níveis de melhoria: a mesma ferramenta cresce, leva mais areia e muda de cor.
 export const UPGRADES = {
   hand: [
-    { radius: .6, depth: .3, time: .85, size: 1.15, color: '#7a4a2a' },
-    { radius: .7, depth: .33, time: .85, size: 1.3, color: '#3f5b66' },
+    { radius: .6, depth: 0.3, credits: 10, time: .85, size: 1.15, color: '#7a4a2a' },
+    { radius: .7, depth: 0.33, credits: 10.5, time: .85, size: 1.3, color: '#3f5b66' },
   ],
   shovel: [
-    { radius: 1.0, depth: .14, time: 1.05, size: 1, color: '#aeb9bd' },
-    { radius: 1.15, depth: .14, time: 1.1, size: 1.1, color: '#c08a5a' },
-    { radius: 1.3, depth: .14, time: 1.15, size: 1.2, color: '#d5dde2' },
-    { radius: 1.43, depth: .15, time: 1.22, size: 1.3, color: '#e2b84a' },
-    { radius: 1.57, depth: .16, time: 1.3, size: 1.42, color: '#6fc3cf' },
+    { radius: 1.0, depth: 0.3, credits: 11, time: 1.05, size: 1, color: '#aeb9bd' },
+    { radius: 1.15, depth: 0.28, credits: 11.5, time: 1.1, size: 1.1, color: '#c08a5a' },
+    { radius: 1.3, depth: 0.266, credits: 12, time: 1.15, size: 1.2, color: '#d5dde2' },
+    { radius: 1.43, depth: 0.26, credits: 12.5, time: 1.22, size: 1.3, color: '#e2b84a' },
+    { radius: 1.57, depth: 0.25, credits: 13, time: 1.3, size: 1.42, color: '#6fc3cf' },
   ],
   vacuum: [
-    { radius: 1.1, rate: .28, size: .8, color: '#c4622d' },
-    { radius: 1.35, rate: .23, size: .95, color: '#d5dde2' },
-    { radius: 1.65, rate: .19, size: 1.12, color: '#e2b84a' },
-    { radius: 1.85, rate: .18, size: 1.28, color: '#6fc3cf' },
+    { radius: 1.1, rate: 0.48, credits: 13.5, size: .8, color: '#c4622d' },
+    { radius: 1.35, rate: 0.38, credits: 14, size: .95, color: '#d5dde2' },
+    { radius: 1.65, rate: 0.3, credits: 14.5, size: 1.12, color: '#e2b84a' },
+    { radius: 1.85, rate: 0.28, credits: 15, size: 1.28, color: '#6fc3cf' },
   ],
   blower: [
-    { radius: 1.4, rate: .33, size: 1, color: '#d9622b' },
-    { radius: 1.65, rate: .25, size: 1.15, color: '#e2b84a' },
-    { radius: 1.9, rate: .2, size: 1.3, color: '#6fc3cf' },
+    { radius: 1.4, rate: 0.57, credits: 15.5, size: 1, color: '#d9622b' },
+    { radius: 1.65, rate: 0.48, credits: 16, size: 1.15, color: '#e2b84a' },
+    { radius: 1.9, rate: 0.42, credits: 16.5, size: 1.3, color: '#6fc3cf' },
   ],
   excavator: [
-    { radius: 1.9, depth: .50, size: 1, color: '#e0a52b' },
-    { radius: 2.15, depth: .50, size: 1.2, color: '#d9622b' },
-    { radius: 2.4, depth: .50, size: 1.4, color: '#c9352f' },
-    { radius: 2.65, depth: .49, size: 1.6, color: '#3d7187' },
+    { radius: 1.9, depth: 1.24, credits: 17, size: 1, color: '#e0a52b' },
+    { radius: 2.15, depth: 1.16, credits: 17.5, size: 1.2, color: '#d9622b' },
+    { radius: 2.4, depth: 1.11, credits: 18, size: 1.4, color: '#c9352f' },
+    { radius: 2.65, depth: 1.07, credits: 18.5, size: 1.6, color: '#3d7187' },
   ],
 };
 
@@ -223,7 +223,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
   }
   let stowed = false;
   const setTool = (next, lv = 1) => {
-    id = next; level = lv; act = null;
+    id = next; level = lv; act = null; carry = 0;
     const up = UPGRADES[id]?.[lv - 1];
     if (up) {
       Object.assign(TOOLS[id], up);
@@ -388,7 +388,7 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     if (id === 'vacuum') { updateVacuum(dt); placeArm(); placeHose(); return; }
     hose.visible = false;
     if (id === 'blower') { updateBlower(dt); placeArm(); return; }
-    const m = models[id], load = loads[id], size = id === 'hand' ? .077 : .142;
+    const m = models[id], load = loads[id], size = id === 'hand' ? .077 : .15 * Math.cbrt(TOOLS.shovel.radius ** 2 * TOOLS.shovel.depth / .30);
     let fill = 0;
     if(id==='hand') m.userData.curl(0);
     if (!act) { const r = restPose(); m.position.copy(r.p); m.quaternion.copy(r.q); }
@@ -422,5 +422,5 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     load.visible = fill > .02;
     load.scale.set(size * fill, size * .55 * fill, size * fill);
   }
-  return { start, update, setTool, stow, get tool() { return id; }, get busy() { return excavator.busy || (!!act && !act.vacuum); }, excavator };
+  return { start, update, setTool, stow, get tool() { return id; }, get creditsPerVolume() { return UPGRADES[id][level - 1].credits; }, get busy() { return excavator.busy || (!!act && !act.vacuum); }, excavator };
 }
