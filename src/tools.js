@@ -204,16 +204,18 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
       m.updateMatrixWorld(true); mouth.copy(m.position);
       particles.wind(mouth, aim, T.radius);
       const away = new THREE.Vector3(aim.x - camera.position.x, 0, aim.z - camera.position.z).normalize();
-      const side = new THREE.Vector3(-away.z, 0, away.x), push = away.clone().multiplyScalar(9);
+      const side = new THREE.Vector3(-away.z, 0, away.x), push = away.clone().multiplyScalar(11);
+      terrain.blow(aim, away, T.radius);
       const spot = (s, f) => {
         const p = aim.clone().addScaledVector(side, s * T.radius).addScaledVector(away, f * T.radius);
         p.y = terrain.heightAt(p.x, p.z) + .06; return p;
       };
       // Leque de areia: sai rasteiro da mira, abre para os lados e sobe.
-      for (let n = Math.ceil(dt * 2600 * T.radius); n > 0; n--) {
-        const s = (Math.random() - .5) * 1.5, lift = Math.random();
-        particles.blow(spot(s * (.3 + Math.random() * .4), (Math.random() - .6) * .7),
-          away.clone().multiplyScalar(2.5 + Math.random() * 5).addScaledVector(side, s * 3.2).setY(.5 + lift * lift * 4.5), push);
+      for (let n = Math.ceil(dt * 2400 * T.radius); n > 0; n--) {
+        const s = (Math.random() - .5) * 1.6, lift = Math.random();
+        // Começa devagar, rente ao chão; o vento acelera e levanta.
+        particles.blow(spot(s * (.25 + Math.random() * .45), (Math.random() - .6) * .8),
+          away.clone().multiplyScalar(.6 + Math.random() * 3).addScaledVector(side, s * 2.2).setY(.35 + lift * lift * 3.8), push);
       }
       puff -= dt;
       if (puff <= 0) {

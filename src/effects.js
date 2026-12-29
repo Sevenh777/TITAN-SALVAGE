@@ -1,7 +1,7 @@
 // Grãos, poeira e sons.
 import * as THREE from 'three';
 
-export function createParticles(scene, heightAt) {
+export function createParticles(scene, heightAt, colorAt) {
   // Milhares de grãos pequenos desenhados como pontos redondos.
   const MAX = 14000;
   const pos = new Float32Array(MAX * 3), col = new Float32Array(MAX * 3), size = new Float32Array(MAX);
@@ -55,7 +55,7 @@ export function createParticles(scene, heightAt) {
     const k = uniforms.light.value;
     lcol.set([c.r * k.r, c.g * k.g, c.b * k.b, alpha, c.r * k.r, c.g * k.g, c.b * k.b, 0], nl * 8); nl++;
   }
-  const air = new THREE.Color('#fffaf0'), streak = new THREE.Color('#ffe2b0'), tail = new THREE.Vector3(), head = new THREE.Vector3();
+  const air = new THREE.Color('#fffaf0'), tail = new THREE.Vector3(), head = new THREE.Vector3();
   const gusts = Array.from({ length: 70 }, () => ({ t: Math.random(), a: 0, r: 0 }));
   const jet = { on: false, from: new THREE.Vector3(), to: new THREE.Vector3(), radius: 1 };
   // Chamado a cada quadro enquanto sopra.
@@ -72,13 +72,46 @@ export function createParticles(scene, heightAt) {
     for (const g of gusts) {
       g.t += dt * (2.6 + g.r);
       if (g.t > 1.05) { g.t = Math.random() * .2; g.a = Math.random() * Math.PI * 2; g.r = .2 + Math.random(); }
-      line(gustPoint(head, g, g.t), gustPoint(tail, g, Math.max(0, g.t - .11)), air, .42 * Math.sin(Math.PI * Math.min(1, g.t)));
+      line(gustPoint(head, g, g.t), gustPoint(tail, g, Math.max(0, g.t - .11)), air, .2 * Math.sin(Math.PI * Math.min(1, g.t)));
     }
   }
-  // Um grão levado pelo vento: acelera, gira, quica na duna e segue.
+  // Grãos soprados: pedrinhas 3D com a cor do chão de onde saíram e a mesma luz e material da duna.
+  const BITS = 7000;
+  const bits = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: false }), BITS);
+  bits.instanceMatrix.setUsage(THREE.DynamicDrawUsage); bits.frustumCulled = false; bits.receiveShadow = true; scene.add(bits);
+  const B = Array.from({ length: BITS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), push: new THREE.Vector3(), life: 0, s: 0 }));
+  const mtx = new THREE.Matrix4(), tone = new THREE.Color();
+  for (let i = 0; i < BITS; i++) { bits.setMatrixAt(i, mtx.makeScale(0, 0, 0)); bits.setColorAt(i, tone); }
+  let nb = 0, live = 0;
   function blow(at, vel, push) {
-    const g = spawn();
-    g.p.copy(at); g.v.copy(vel); g.wind = push; g.life = .7 + Math.random() * .9; g.s = g.s * 1.7 + .006;
+    const i = nb = (nb + 1) % BITS, g = B[i], r = Math.random();
+    g.p.copy(at); g.p.y = heightAt(at.x, at.z) + .004; g.v.copy(vel); g.push.copy(push);
+    g.life = .8 + Math.random() * 1.1;
+    g.s = r > .993 ? .03 + Math.random() * .02 : .008 + r * r * .014; // alguns torrões entre muitos grãos finos
+    bits.setColorAt(i, colorAt(at.x, at.z, tone).multiplyScalar(.9 + Math.random() * .22));
+    bits.instanceColor.needsUpdate = true; live = 3;
+  }
+  function updateBits(dt) {
+    if (live <= 0) return;
+    live -= dt;
+    for (let i = 0; i < BITS; i++) {
+      const g = B[i];
+      if (g.life <= 0) continue;
+      g.life -= dt;
+      const floor = heightAt(g.p.x, g.p.z) + g.s * .4, flying = g.p.y > floor + .02 || g.v.y > .3;
+      if (flying) {
+        g.v.addScaledVector(g.push, dt); g.v.y -= 8 * dt;
+        g.v.x += Math.sin(g.life * 23 + i) * dt * 3; g.v.z += Math.cos(g.life * 19 + i) * dt * 3;
+        g.v.multiplyScalar(Math.exp(-dt * .9));
+      } else g.v.multiplyScalar(Math.exp(-dt * 7)); // pousou: escorrega e fica no chão
+      g.p.addScaledVector(g.v, dt);
+      const under = heightAt(g.p.x, g.p.z) + g.s * .4;
+      if (g.p.y < under) { g.p.y = under; g.v.y = g.v.y < -1.6 ? -g.v.y * .3 : 0; g.v.x *= .8; g.v.z *= .8; }
+      const k = g.life > 0 ? g.s * Math.min(1, g.life * 2.5) : 0, a = i + g.life * (flying ? 9 : 0), c = Math.cos(a), n = Math.sin(a);
+      mtx.set(k * c, -k * n, 0, g.p.x, k * n, k * c, 0, g.p.y, 0, 0, k, g.p.z, 0, 0, 0, 1);
+      bits.setMatrixAt(i, mtx);
+    }
+    bits.instanceMatrix.needsUpdate = true;
   }
   const clouds = Array.from({ length: 48 }, () => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
@@ -87,6 +120,7 @@ export function createParticles(scene, heightAt) {
   let nc = 0;
   function cloud(at, vel, size) {
     const c = clouds[nc = (nc + 1) % clouds.length];
+    colorAt(at.x, at.z, c.s.material.color).multiplyScalar(1.3).multiply(uniforms.light.value);
     c.s.position.copy(at); c.v.copy(vel); c.size = size; c.life = 1; c.s.material.rotation = Math.random() * 6.3; c.s.visible = true;
   }
 
@@ -129,7 +163,7 @@ export function createParticles(scene, heightAt) {
   for (let i = 0; i < 260; i++) {
     const a = Math.random() * 6.3, r = Math.sqrt(Math.random()) * 46, px = 64 + Math.cos(a) * r, py = 64 + Math.sin(a) * r, s = 6 + Math.random() * 14;
     const g = cx.createRadialGradient(px, py, 0, px, py, s);
-    g.addColorStop(0, `rgba(${215 + Math.random() * 40 | 0},${160 + Math.random() * 45 | 0},${96 + Math.random() * 40 | 0},.34)`); g.addColorStop(1, 'rgba(225,175,115,0)');
+    g.addColorStop(0, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     cx.fillStyle = g; cx.fillRect(px - s, py - s, s * 2, s * 2);
   }
   const sandTex = new THREE.CanvasTexture(cc); sandTex.colorSpace = THREE.SRGBColorSpace;
@@ -147,13 +181,13 @@ export function createParticles(scene, heightAt) {
     }
   }
   function update(dt) {
-    nl = 0; updateGusts(dt); updateGrains(dt);
+    nl = 0; updateGusts(dt); updateGrains(dt); updateBits(dt);
     lgeo.setDrawRange(0, nl * 2); aLp.needsUpdate = aLc.needsUpdate = true;
     for (const c of clouds) {
       if (c.life <= 0) continue;
       c.life -= dt * .95; c.v.multiplyScalar(Math.exp(-dt * 1.8)); c.s.position.addScaledVector(c.v, dt);
       const age = 1 - c.life;
-      c.s.scale.setScalar(c.size * (.45 + age * 1.9)); c.s.material.opacity = Math.max(0, Math.min(1, age * 7) * c.life) * .9; c.s.visible = c.life > 0;
+      c.s.scale.setScalar(c.size * (.45 + age * 1.9)); c.s.material.opacity = Math.max(0, Math.min(1, age * 7) * c.life) * .7; c.s.visible = c.life > 0;
     }
     for (const d of puffs) {
       if (d.life <= 0) continue;
@@ -161,7 +195,7 @@ export function createParticles(scene, heightAt) {
       d.s.material.opacity = Math.max(0, d.life) * .6; d.s.visible = d.life > 0;
     }
   }
-  const tint = color => { uniforms.light.value.copy(color); for (const d of [...puffs, ...clouds]) d.s.material.color.copy(color); };
+  const tint = color => { uniforms.light.value.copy(color); for (const d of puffs) d.s.material.color.copy(color); };
   const resize = h => uniforms.scale.value = h;
   return { emit, suck, blow, wind, cloud, dust, update, tint, resize };
 }

@@ -37,6 +37,31 @@ export function createTerrain(scene) {
   const dry = new THREE.Color('#e3b271'), damp = new THREE.Color('#9a6436'), tmp = new THREE.Color();
   const map = grainTexture();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 });
+  // Onde o vento bate, a própria superfície ondula e escorre para a frente.
+  const flow = { uBlow: { value: new THREE.Vector4(0, 0, 1, 0) }, uDir: { value: new THREE.Vector2(0, -1) }, uTime: { value: 0 } };
+  let blowing = 0;
+  mat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, flow);
+    const head = `uniform vec4 uBlow; uniform vec2 uDir; uniform float uTime; varying vec2 vSand;
+      float sandHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float sandNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(sandHash(i), sandHash(i + vec2(1, 0)), f.x), mix(sandHash(i + vec2(0, 1)), sandHash(i + vec2(1, 1)), f.x), f.y); }
+      // (ao longo do vento, atravessado, força neste ponto)
+      vec3 sandWind(vec2 w){ vec2 d = w - uBlow.xy; float a = dot(d, uDir), c = dot(d, vec2(-uDir.y, uDir.x));
+        return vec3(a, c, uBlow.w * smoothstep(1.5, .2, length(vec2(a > 0. ? a * .45 : a, c)) / uBlow.z)); }
+`;
+    shader.vertexShader = head + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSand = position.xz;
+      vec3 sw = sandWind(position.xz);
+      transformed.y += sw.z * .045 * sin(sw.x * 15. - uTime * 17. + sandNoise(position.xz * 3.) * 6.);`);
+    shader.fragmentShader = head + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 fw = sandWind(vSand);
+      if (fw.z > 0.) {
+        float streaks = sandNoise(vec2(fw.y * 16., fw.x * 2.5 - uTime * 11.)) - .5;
+        float ripple = sin(fw.x * 15. - uTime * 17. + sandNoise(vSand * 3.) * 6.);
+        diffuseColor.rgb *= 1. + fw.z * (streaks * .55 + ripple * .12);
+      }`);
+  };
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true; mesh.castShadow = true; mesh.frustumCulled = false;
   scene.add(mesh);
@@ -62,6 +87,17 @@ export function createTerrain(scene) {
   const skirt = new THREE.Mesh(new THREE.RingGeometry(HALF * Math.SQRT2, HALF * Math.SQRT2 + 7, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: dry, roughness: 1 }));
   skirt.receiveShadow = true; scene.add(skirt);
+
+  function blow(at, dir, radius) { flow.uBlow.value.set(at.x, at.z, radius, flow.uBlow.value.w); flow.uDir.value.set(dir.x, dir.z); blowing = .12; }
+  function animate(dt) {
+    blowing -= dt; flow.uTime.value = (flow.uTime.value + dt) % 600;
+    const u = flow.uBlow.value; u.w += ((blowing > 0 ? 1 : 0) - u.w) * Math.min(1, dt * 7);
+  }
+  // Cor da areia num ponto, já com a média da textura de grãos.
+  function colorAt(x, z, out) {
+    const i = Math.min(N, Math.max(0, Math.round((x + HALF) / CELL))), j = Math.min(N, Math.max(0, Math.round((z + HALF) / CELL)));
+    return out.fromBufferAttribute(col, j * V + i).multiplyScalar(.83);
+  }
 
   let dirty = true, box = [0, N, 0, N];
   const mark = (i, j) => { box[0] = Math.min(box[0], i); box[1] = Math.max(box[1], i); box[2] = Math.min(box[2], j); box[3] = Math.max(box[3], j); };
@@ -175,5 +211,5 @@ export function createTerrain(scene) {
   }
 
   reset();
-  return { heightAt, dig, raycast, update, reset, serialize, load };
+  return { blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load };
 }

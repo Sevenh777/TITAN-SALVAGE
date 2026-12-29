@@ -7,7 +7,7 @@ import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 import { createWorkshop, WORKSHOP } from './workshop.js';
 
-const VERSION = '0.10.1', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.10.2', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -41,7 +41,7 @@ scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env).texture;
 const terrain = createTerrain(scene);
 const robot = createRobot(scene);
 createWorkshop(scene);
-const particles = createParticles(scene, terrain.heightAt);
+const particles = createParticles(scene, terrain.heightAt, terrain.colorAt);
 const sound = createSound();
 
 const START = { x: 0, z: 16.5, yaw: 0, pitch: -.45 }, WORLD = 3; // versão do terreno salvo
@@ -223,7 +223,7 @@ function frame(dt) {
     if (g.digging || (!g.moved && performance.now() - g.at > 250)) { g.digging = true; digAim(); break; }
   if (keys.Space) digAim();
   sky.update(dt); sky.follow(player.x, player.z); particles.tint(sky.daylight);
-  rig.update(dt); bots.update(dt); terrain.update(); particles.update(dt);
+  rig.update(dt); bots.update(dt); terrain.update(); terrain.animate(dt); particles.update(dt);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), .05)));
