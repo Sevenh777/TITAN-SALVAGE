@@ -56,7 +56,7 @@ export function createBots(scene, { terrain, robot, particles, onRemoved }) {
           b.work -= dt; b.tick += dt;
           b.mouth.set(0, .12, -.5).applyQuaternion(b.g.quaternion).add(p);
           particles.suck(b.target, .6, b.mouth, Math.ceil(dt * 220));
-          if (b.tick > .2) { onRemoved(terrain.dig(b.target.x, b.target.z, .85, .28 * b.tick)); b.tick = 0; }
+          if (b.tick > .2) { onRemoved(terrain.dig(b.target.x, b.target.z, .85, .09 * b.tick)); b.tick = 0; }
           if (b.work <= 0) b.target = null;
         }
       }

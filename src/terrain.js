@@ -4,9 +4,12 @@ export const SIZE = 48, N = 256, CELL = SIZE / N, FLOOR = -4;
 const V = N + 1, HALF = SIZE / 2;
 
 export const noise = (x, z) => Math.sin(x * .7 + z * .33) * Math.cos(z * .55 - x * .21) + .5 * Math.sin(x * 1.9 - z * 1.3);
+// Uma grande duna cobre o robô. Sobre a cabeça há uma baixada, por onde a ponta da crista aparece.
+export const DUNE = 9;
 const baseHeight = (x, z) => {
-  const edge = Math.min(1, (HALF - Math.max(Math.abs(x), Math.abs(z))) / 3);
-  return noise(x, z) * .06 * Math.max(0, edge);
+  const e = Math.max(0, HALF - Math.max(Math.abs(x), Math.abs(z)));
+  const hollow = 6.6 * Math.exp(-(x * x + (z - 10) * (z - 10)) / 25);
+  return Math.max(0, DUNE * Math.min(1, e / 10) - hollow) + noise(x, z) * .06 * Math.min(1, e / 3);
 };
 
 function grainTexture() {
@@ -45,6 +48,8 @@ export function createTerrain(scene) {
     const x = fp.getX(i), z = fp.getZ(i), out = Math.max(Math.abs(x), Math.abs(z)) - HALF;
     const rise = Math.min(1, Math.max(0, out / 30));
     let y = rise * (3.5 + 3 * Math.sin(x * .06 + 2 * Math.sin(z * .03)) + 2 * Math.cos(z * .08 - x * .02));
+    // Chão plano em volta da oficina.
+    if (z > 22) y *= Math.min(1, Math.hypot(Math.max(0, Math.abs(x) - 24), Math.max(0, z - 40)) / 14);
     if (out < 1.9) y = -6; // abre espaço para a área de escavação
     fp.setY(i, y);
     tmp.copy(dry).multiplyScalar(1 + .04 * noise(x * .2, z * .2)); fc.push(tmp.r, tmp.g, tmp.b);
@@ -64,7 +69,7 @@ export function createTerrain(scene) {
   const xOf = i => -HALF + i * CELL;
   function paint(k, x, z) {
     mark(k % V, (k / V) | 0);
-    const depth = Math.min(1, Math.max(0, -h[k] / 2.5));
+    const depth = Math.min(1, Math.max(0, (baseHeight(x, z) - h[k]) / 5));
     tmp.copy(dry).lerp(damp, depth).multiplyScalar(1 + .05 * noise(x * 3, z * 3 + h[k] * 9));
     col.setXYZ(k, tmp.r, tmp.g, tmp.b);
     pos.setY(k, h[k]);

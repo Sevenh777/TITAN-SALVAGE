@@ -206,6 +206,11 @@ export function createRobot(scene) {
     }
   }
 
+  // Pista: a ponta de uma antena atravessa a duna (só visual, não bloqueia o caminho nem a escavação).
+  const clue = new THREE.Group(); group.add(clue);
+  const up = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, 10.25); m.castShadow = true; clue.add(m); };
+  up(cyl(.05, 3.1, 8), chrome, 1.55); up(new THREE.SphereGeometry(.13, 12, 8), glow, 3.15);
+
   const samples = [];
   for (let j = 1; j < N; j += 2) for (let i = 1; i < N; i += 2) {
     const y = top[j * N + i];

@@ -11,22 +11,28 @@ export const TOOLS = {
 
 // Níveis de melhoria: a mesma ferramenta cresce, leva mais areia e muda de cor.
 export const UPGRADES = {
+  hand: [
+    { radius: .6, depth: .3, time: .85, size: 1.15, color: '#7a4a2a' },
+    { radius: .7, depth: .33, time: .85, size: 1.3, color: '#3f5b66' },
+  ],
   shovel: [
-    { radius: 1.0, depth: .48, time: 1.05, size: 1, color: '#aeb9bd' },
-    { radius: 1.15, depth: .53, time: 1.1, size: 1.1, color: '#c08a5a' },
-    { radius: 1.3, depth: .58, time: 1.15, size: 1.2, color: '#d5dde2' },
-    { radius: 1.43, depth: .63, time: 1.22, size: 1.3, color: '#e2b84a' },
-    { radius: 1.57, depth: .68, time: 1.3, size: 1.42, color: '#6fc3cf' },
+    { radius: 1.0, depth: .14, time: 1.05, size: 1, color: '#aeb9bd' },
+    { radius: 1.15, depth: .14, time: 1.1, size: 1.1, color: '#c08a5a' },
+    { radius: 1.3, depth: .14, time: 1.15, size: 1.2, color: '#d5dde2' },
+    { radius: 1.43, depth: .15, time: 1.22, size: 1.3, color: '#e2b84a' },
+    { radius: 1.57, depth: .16, time: 1.3, size: 1.42, color: '#6fc3cf' },
   ],
   vacuum: [
-    { radius: 1.1, rate: .9, size: .8, color: '#c4622d' },
-    { radius: 1.35, rate: 1.3, size: .95, color: '#d5dde2' },
-    { radius: 1.65, rate: 1.8, size: 1.12, color: '#e2b84a' },
+    { radius: 1.1, rate: .28, size: .8, color: '#c4622d' },
+    { radius: 1.35, rate: .23, size: .95, color: '#d5dde2' },
+    { radius: 1.65, rate: .19, size: 1.12, color: '#e2b84a' },
+    { radius: 1.85, rate: .18, size: 1.28, color: '#6fc3cf' },
   ],
   excavator: [
-    { radius: 2.1, depth: .9, size: 1, color: '#e0a52b' },
-    { radius: 2.55, depth: 1.05, size: 1.3, color: '#d9622b' },
-    { radius: 3.0, depth: 1.2, size: 1.6, color: '#c9352f' },
+    { radius: 1.9, depth: .50, size: 1, color: '#e0a52b' },
+    { radius: 2.15, depth: .50, size: 1.2, color: '#d9622b' },
+    { radius: 2.4, depth: .50, size: 1.4, color: '#c9352f' },
+    { radius: 2.65, depth: .49, size: 1.6, color: '#3d7187' },
   ],
 };
 
@@ -45,6 +51,7 @@ function glove() {
   part(g, new THREE.SphereGeometry(.1, 16, 12), leather, 0, .012, .23).scale.set(1.05, .5, 1.05);
   part(g, cap(.028, .09), leather, -.12, -.005, .2, Math.PI / 2, 0, -.6);
   part(g, cap(.07, .14), leather, 0, .02, .36, Math.PI / 2);
+  g.userData.tint = leather;
   return g;
 }
 function shovel() {

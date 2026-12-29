@@ -10,7 +10,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#d9a86c;font-family:sy
 canvas{display:block;touch-action:none}
 .box{position:fixed;background:rgba(40,22,10,.55);border-radius:12px;padding:8px 12px;font-size:14px}
 #hud{left:10px;top:10px;line-height:1.5}
-#shop{right:10px;top:10px}
+#shop{right:10px;top:10px}#shop[hidden]{display:none}#arrow{display:inline-block}#arrow[hidden]{display:none}
 #shop{display:flex;flex-direction:column;gap:6px}button[hidden]{display:none}#shop:not(:has(button:not([hidden]))){display:none}
 @media(max-width:520px){#shop{top:auto;right:10px;bottom:56px}}
 button{font:inherit;color:#2b1708;background:#ffd48a;border:0;border-radius:8px;padding:8px 12px}
@@ -28,9 +28,9 @@ button:disabled{opacity:.45}
 </head>
 <body>
 <div id="rotate"><span>⟳</span><p>Vire o celular para jogar em paisagem</p></div>
-<div id="hud" class="box"><div>Créditos: <b id="credits">0</b></div><div>Ferramenta: <b id="tool">Mão</b></div><div>Revelado: <b id="pct">0%</b></div></div>
+<div id="hud" class="box"><div>Créditos: <b id="credits">0</b></div><div>Ferramenta: <b id="tool">Mão</b></div><div>Revelado: <b id="pct">0%</b></div><div><span id="arrow">↑</span> <span id="dist"></span></div></div>
 <div id="shop" class="box"><button id="buy" disabled>Comprar pá · 30</button> <button id="bot" hidden></button></div>
-<div id="hint" class="box">Mire e toque na tela para cavar · arraste para olhar</div>
+<div id="hint" class="box">Toque para cavar a duna · a oficina fica atrás de você</div>
 <div id="aim"></div>
 <div id="stick"><div id="knob"></div></div>
 <button id="reset">Recomeçar</button>
