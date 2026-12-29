@@ -1,0 +1,91 @@
+// Céu, luzes e ciclo de dia e noite.
+import * as THREE from 'three';
+
+export const DAY_SECONDS = 240; // um dia completo
+
+// Cores conforme a altura do sol (de -1 a 1).
+const STOPS = [
+  // altura, horizonte, topo, céu (luz), chão (luz), força da luz ambiente
+  [-.3, '#1c2746', '#050919', '#7d9fee', '#2b2a48', 1.05],
+  [-.06, '#6a4668', '#182350', '#a9a2ee', '#57404e', 1.4],
+  [.06, '#ff8a4a', '#465a98', '#ffb892', '#6a4030', .85],
+  [.22, '#ffc27a', '#5b86bc', '#d2ddff', '#80522f', 1.05],
+  [.55, '#f2c48d', '#4f86c0', '#bcd6ff', '#8a5a34', 1.15],
+].map(([e, ...v]) => [e, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
+
+const smooth = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export function createSky(scene, { shadowSize }) {
+  const horizon = new THREE.Color(), high = new THREE.Color();
+  const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
+  scene.fog = new THREE.Fog(horizon, 35, 190);
+  scene.fog.color = horizon;
+  const uniforms = { sun: { value: sunDir }, moon: { value: moonDir }, low: { value: horizon }, high: { value: high }, night: { value: 0 }, spin: { value: 0 } };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms,
+    vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec3 sun,moon,low,high;uniform float night,spin;varying vec3 d;
+float hash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+void main(){
+  vec3 v=normalize(d);
+  vec3 c=mix(low,high,pow(clamp(v.y,0.,1.),.55));
+  float s=max(dot(v,sun),0.);
+  c+=vec3(1.,.72,.42)*(pow(s,900.)*4.+pow(s,8.)*.2)*smoothstep(-.12,.05,sun.y);
+  float cs=cos(spin),sn=sin(spin);
+  vec3 r=vec3(cs*v.x-sn*v.y,sn*v.x+cs*v.y,v.z)*140.;
+  vec3 cell=floor(r);
+  float star=step(.985,hash(cell))*smoothstep(.45,.1,length(fract(r)-.5));
+  c+=vec3(.9,.93,1.)*star*night*smoothstep(0.,.18,v.y)*(.5+hash(cell+7.));
+  float m=dot(v,moon);
+  c+=(vec3(.85,.9,1.)*smoothstep(.99950,.99965,m)+vec3(.25,.35,.6)*pow(max(m,0.),300.)*.5)*night;
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+  }));
+  scene.add(dome);
+
+  const hemi = new THREE.HemisphereLight(); scene.add(hemi);
+  // Uma única luz com sombra: é o sol de dia e a lua à noite.
+  const light = new THREE.DirectionalLight();
+  light.castShadow = true; light.shadow.mapSize.setScalar(shadowSize);
+  Object.assign(light.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 5, far: 90 });
+  light.shadow.bias = -.0005; light.shadow.normalBias = .04;
+  scene.add(light);
+  const sunLow = new THREE.Color('#ff8b45'), sunHigh = new THREE.Color('#ffe0b0'), moonColor = new THREE.Color('#9db8ff');
+  const daylight = new THREE.Color();
+
+  let time = .36; // 0 = meia-noite, .5 = meio-dia
+  function apply() {
+    const a = (time - .25) * Math.PI * 2;
+    sunDir.set(-Math.cos(a), Math.sin(a) * .85, .38).normalize();
+    moonDir.set(Math.cos(a), -Math.sin(a) * .85, .38).normalize();
+    const e = sunDir.y;
+    let i = 0; while (i < STOPS.length - 2 && e > STOPS[i + 1][0]) i++;
+    const A = STOPS[i], B = STOPS[i + 1], k = smooth(e, A[0], B[0]);
+    horizon.lerpColors(A[1], B[1], k); high.lerpColors(A[2], B[2], k);
+    hemi.color.lerpColors(A[3], B[3], k); hemi.groundColor.lerpColors(A[4], B[4], k);
+    hemi.intensity = A[5] + (B[5] - A[5]) * k;
+    uniforms.night.value = 1 - smooth(e, -.2, .02);
+    uniforms.spin.value = time * Math.PI * 2;
+    // Na troca entre sol e lua a força passa por zero, sem salto nas sombras.
+    const sunPower = smooth(e, -.02, .3), moonPower = smooth(-e, .02, .3);
+    if (e > 0 || sunPower > 0) {
+      light.color.lerpColors(sunLow, sunHigh, smooth(e, .05, .45)); light.intensity = 2.6 * sunPower;
+      light.position.copy(sunDir).multiplyScalar(40);
+    } else {
+      light.color.copy(moonColor); light.intensity = .9 * moonPower;
+      light.position.copy(moonDir).multiplyScalar(40);
+    }
+    const day = smooth(e, -.15, .35);
+    scene.environmentIntensity = .12 + .43 * day;
+    daylight.setRGB(.22, .26, .4).lerp(new THREE.Color(1, 1, 1), day); // tom da poeira
+  }
+  function update(dt) { time = (time + dt / DAY_SECONDS) % 1; apply(); }
+  apply();
+  return {
+    update, daylight,
+    get time() { return time; },
+    setTime(t) { if (Number.isFinite(t)) { time = ((t % 1) + 1) % 1; apply(); } },
+  };
+}

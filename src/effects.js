@@ -51,7 +51,8 @@ export function createParticles(scene, heightAt) {
       d.s.material.opacity = Math.max(0, d.life) * .6; d.s.visible = d.life > 0;
     }
   }
-  return { emit, dust, update };
+  const tint = color => { for (const d of puffs) d.s.material.color.copy(color); };
+  return { emit, dust, update, tint };
 }
 
 export function createSound() {

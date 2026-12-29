@@ -3,8 +3,9 @@ import { createTerrain } from './terrain.js';
 import { createRobot } from './robot.js';
 import { createParticles, createSound } from './effects.js';
 import { createRig, TOOLS } from './tools.js';
+import { createSky } from './sky.js';
 
-const VERSION = '0.1.1', KEY = 'titan-salvage:p01', PRICE = 30;
+const VERSION = '0.2.0', KEY = 'titan-salvage:p01', PRICE = 30;
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
 
@@ -15,31 +16,14 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const horizon = new THREE.Color('#f2c48d');
-scene.fog = new THREE.Fog(horizon, 35, 190);
 const camera = new THREE.PerspectiveCamera(70, 1, .05, 800);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-
-const sunDir = new THREE.Vector3(-.55, .62, .35).normalize();
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { sun: { value: sunDir }, low: { value: horizon }, high: { value: new THREE.Color('#4f86c0') } },
-  vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform vec3 sun,low,high;varying vec3 d;void main(){vec3 c=mix(low,high,pow(clamp(d.y,0.,1.),.55));float s=max(dot(d,sun),0.);c+=vec3(1.,.82,.55)*(pow(s,900.)*4.+pow(s,8.)*.18);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-})));
-scene.add(new THREE.HemisphereLight('#bcd6ff', '#8a5a34', 1.15));
-const sun = new THREE.DirectionalLight('#ffe0b0', 2.6);
-sun.position.copy(sunDir).multiplyScalar(40); sun.castShadow = true;
-sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 5, far: 90 });
-sun.shadow.bias = -.0005; sun.shadow.normalBias = .04;
-scene.add(sun);
+const sky = createSky(scene, { shadowSize: coarse ? 1024 : 2048 });
 // Reflexo simples do céu para o metal.
 const env = new THREE.Scene(); env.background = new THREE.Color('#c9b7a0');
 env.add(new THREE.HemisphereLight('#9fc4ff', '#7a4a28', 3));
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env).texture;
-scene.environmentIntensity = .55;
 
 const terrain = createTerrain(scene);
 const robot = createRobot(scene);
@@ -65,12 +49,12 @@ function hud() {
   $('buy').textContent = state.shovel ? 'Pá comprada' : `Comprar pá · ${PRICE}`;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...state, player, sand: terrain.serialize() })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY)); if (d?.v !== 1) return;
-    terrain.load(d.sand); state.credits = d.credits; state.shovel = d.shovel; Object.assign(player, d.player);
+    terrain.load(d.sand); state.credits = d.credits; state.shovel = d.shovel; Object.assign(player, d.player); sky.setTime(d.time);
     if (state.shovel) rig.setTool('shovel');
   } catch {}
 }
@@ -145,7 +129,7 @@ let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
   terrain.reset(); Object.assign(state, { credits: 0, shovel: false }); Object.assign(player, { x: 0, z: 3, yaw: 0, pitch: -.52 });
-  rig.setTool('hand'); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
+  rig.setTool('hand'); sky.setTime(.36); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
 });
 
 function resize() {
@@ -176,8 +160,10 @@ function frame(dt) {
   camera.updateMatrixWorld();
   if (look && !look.moved && state.shovel && performance.now() - look.at > 300) digAt(look.x, look.y);
   if (keys.Space) digAt(innerWidth / 2, innerHeight / 2);
+  sky.update(dt); particles.tint(sky.daylight);
   rig.update(dt); terrain.update(); particles.update(dt);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), .05)));
-window.__game = { version: VERSION, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };
+addEventListener('pagehide', save);
+window.__game = { version: VERSION, sky, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };
