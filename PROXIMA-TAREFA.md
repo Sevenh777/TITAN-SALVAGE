@@ -23,3 +23,6 @@ Construir uma página jogável 3D que prove a sensação de escavar e revelar um
 
 ## Fluxo
 Criar branch `prototype/01-excavacao` a partir de main. Implementar somente o escopo, testar, registrar versão e commit, disponibilizar link de teste quando possível. Não publicar na main sem aprovação de Pedro Henrique. Evitar reauditorias e leituras redundantes. Fazer alterações pequenas e reversíveis.
+
+## Estado da entrega
+Protótipo inicial implementado na branch `prototype/01-excavacao`, versão 0.1.0. Consulte [relatório](docs/RELATORIO-0.1.0.md). Aguarda teste de Pedro Henrique antes de iniciar automação ou ampliar escopo.
