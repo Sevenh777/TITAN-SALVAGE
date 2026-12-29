@@ -21,6 +21,11 @@ button:disabled{opacity:.45}
 #mode{position:fixed;right:10px;bottom:56px}#mode[hidden],#kit[hidden]{display:none}
 #work{position:fixed;left:50%;top:calc(50% + 24px);transform:translateX(-50%);color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
 #aim.working{background:conic-gradient(#48ecff var(--p),rgba(0,0,0,.25) 0);width:30px;height:30px;margin:-7px 0 0 -7px}
+#final{position:fixed;right:10px;bottom:100px;background:#48ecff;font-weight:700}#final[hidden]{display:none}
+#pilot{display:none}body.city #pilot{display:block}body.city :is(#hint,#hud,#shop,#mode,#work,#final,#aim,#reset){display:none}
+#pilot .box{left:10px;top:10px}#acts{position:fixed;right:16px;bottom:56px;display:flex;gap:10px}
+#acts button{width:72px;height:72px;border-radius:50%;font-weight:700}#leave{position:fixed;right:10px;top:10px;font-size:12px}
+#pilot.waking #acts{display:none}
 #aim::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
 #hint{margin-bottom:0}
 #rotate{position:fixed;inset:0;z-index:5;display:none;place-content:center;text-align:center;background:#3a2412;padding:32px;font-size:20px}#rotate span{font-size:56px}
@@ -34,6 +39,8 @@ button:disabled{opacity:.45}
 <div id="hud" class="box"><div>Créditos: <b id="credits">0</b></div><div>Ferramenta: <b id="tool">Mão</b></div><div>Revelado: <b id="pct">0%</b></div><div><span id="arrow">↑</span> <span id="dist"></span></div></div>
 <div id="shop" class="box"><button id="buy" disabled>Comprar pá · 30</button> <button id="kit" hidden></button><button id="bot" hidden></button></div>
 <button id="mode" hidden></button><div id="work"></div>
+<button id="final" hidden>Montar o seu TITAN</button>
+<div id="pilot"><div class="box">Cidade destruída: <b id="wreck">0%</b></div><div id="acts"><button data-act="punch">Soco</button><button data-act="jump">Salto</button><button data-act="beam">Raio</button></div><button id="leave">Voltar ao deserto</button></div>
 <div id="hint" class="box">Toque para cavar a duna · a oficina fica atrás de você</div>
 <div id="aim"></div>
 <div id="stick"><div id="knob"></div></div>

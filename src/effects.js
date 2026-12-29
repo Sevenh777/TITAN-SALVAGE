@@ -267,5 +267,14 @@ export function createSound() {
     if (freq) drive.o.frequency.setTargetAtTime(freq * (.97 + Math.random() * .06), ctx.currentTime, .03);
     drive.g.gain.setTargetAtTime(freq ? .05 : 0, ctx.currentTime, .05);
   }
-  return { unlock, sand, clank, vacuum, blower, motor };
+  // Estrondo grave: passos, golpes e prédios caindo.
+  function boom(power = 1) {
+    if (!ctx) return;
+    const len = ctx.sampleRate * .7 | 0, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = b; f.type = 'lowpass'; f.frequency.value = 180 + 200 * power; g.gain.value = .5 * power;
+    s.connect(f).connect(g).connect(ctx.destination); s.start();
+  }
+  return { unlock, sand, clank, vacuum, blower, motor, boom };
 }

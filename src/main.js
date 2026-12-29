@@ -6,9 +6,10 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 import { createWorkshop, WORKSHOP } from './workshop.js';
-import { createDismantle, KITS } from './dismantle.js';
+import { createDismantle } from './dismantle.js';
+import { createCity } from './city.js';
 
-const VERSION = '0.11.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.12.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -65,8 +66,18 @@ const UNLOCK = .98;
 let dismantling = false;
 const dismantle = createDismantle(scene, camera, { terrain, robot, sound, hint,
   onProgress: () => save(),
-  onPiece: (name, reward) => { state.credits += reward; hint(`${name} guardada na oficina · +${reward}`); hud(); save(); },
+  onPiece: (stage, removed) => {
+    state.credits += stage.reward;
+    hint(dismantle.finished ? 'Projeto do TITAN obtido!' : removed ? `${stage.label} no depósito · +${stage.reward}` : `${stage.label}: próxima camada · +${stage.reward}`);
+    hud(); save();
+  },
 });
+const city = createCity(renderer, robot.parts, sound, () => { document.body.classList.remove('city'); rig.stow(false); hud(); });
+function goCity(assemble) {
+  if (dismantling) setMode(false);
+  rig.stow(true); sound.motor(0);
+  document.body.classList.add('city'); fingers.clear(); city.enter(assemble);
+}
 function setMode(on) {
   dismantling = on; rig.stow(on); dismantle.setActive(on); hud();
 }
@@ -82,6 +93,13 @@ function guide() {
   $('arrow').style.transform = `rotate(${Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos)}rad)`;
   $('arrow').hidden = near;
   $('dist').textContent = near ? 'Você está na oficina' : `Oficina a ${Math.round(distance())} m` + (affordable() ? ' · dá para melhorar!' : '');
+  // Desmontando com a ferramenta certa, a seta aponta a peça da vez.
+  const t = dismantling && dismantle.ready && dismantle.nearest(player.x, player.z);
+  if (t) {
+    const tx = t.pos.x - player.x, tz = t.pos.z - player.z;
+    $('arrow').hidden = false; $('arrow').style.transform = `rotate(${Math.atan2(tx * cos - tz * sin, -tx * sin - tz * cos)}rad)`;
+    $('dist').textContent = `${t.label} a ${Math.round(t.distance)} m`;
+  }
 }
 function hud() {
   $('credits').textContent = Math.floor(state.credits);
@@ -99,7 +117,8 @@ function hud() {
   $('bot').textContent = state.bots >= MAX_BOTS ? `Robôs: ${state.bots} (máximo)` : `Robô aspirador (${state.bots}) · ${botPrice(state.bots)}`;
   const open = revealed >= UNLOCK && !dismantle.finished;
   $('mode').hidden = !open && !dismantling;
-  $('mode').textContent = dismantling ? 'Voltar a escavar' : 'Desmontar a cabeça';
+  $('mode').textContent = dismantling ? 'Voltar a escavar' : 'Desmontar o robô';
+  $('final').hidden = !dismantle.finished;
   if (dismantling) $('tool').textContent = dismantle.kitName;
   const kit = dismantle.nextKit;
   $('kit').hidden = !kit || (revealed < UNLOCK && !dismantling);
@@ -160,7 +179,8 @@ canvas.addEventListener('pointermove', ev => {
   const f = fingers.get(ev.pointerId); if (!f) return;
   if (Math.hypot(ev.clientX - f.sx, ev.clientY - f.sy) > 10) f.moved = true;
   if (f.moved) {
-    player.yaw -= (ev.clientX - f.x) * .0045;
+    if (city.active) city.look((ev.clientX - f.x) * .0045);
+    player.yaw -= city.active ? 0 : (ev.clientX - f.x) * .0045;
     player.pitch = Math.min(1.2, Math.max(-1.35, player.pitch - (ev.clientY - f.y) * .0045));
   }
   f.x = ev.clientX; f.y = ev.clientY;
@@ -168,7 +188,7 @@ canvas.addEventListener('pointermove', ev => {
 const release = ev => {
   const f = fingers.get(ev.pointerId); if (!f) return;
   fingers.delete(ev.pointerId);
-  if (ev.type === 'pointerup' && !f.moved && !f.digging && performance.now() - f.at < 450) digAim();
+  if (ev.type === 'pointerup' && !city.active && !f.moved && !f.digging && performance.now() - f.at < 450) digAim();
 };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
 addEventListener('blur', () => fingers.clear());
@@ -203,6 +223,7 @@ $('kit').addEventListener('click', () => {
   if (!kit || !nearShop() || state.credits < kit.price) return;
   state.credits -= kit.price; dismantle.upgrade(); hud(); save(); hint(`${kit.name} comprada`);
 });
+$('final').addEventListener('click', () => goCity(true));
 $('bot').addEventListener('click', () => {
   if (!nearShop() || state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
   state.credits -= botPrice(state.bots); state.bots++; bots.setCount(state.bots); hud(); save(); hint('O robô cava sozinho');
@@ -220,18 +241,25 @@ function resize() {
   particles.resize(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
 }
 addEventListener('resize', resize); resize();
+city.resize(); addEventListener('resize', () => city.resize());
 
 // Link de teste: começa direto numa ferramenta, com save separado do jogo.
 if (TEST && STEPS.some(s => s.tool === TEST)) { state.step = STEPS.findIndex(s => s.tool === TEST); rig.setTool(TEST, 1); Object.assign(player, { x: 0, z: 18, yaw: 0, pitch: -.5 }); }
 if (TEST === 'desmonte') { terrain.expose(); Object.assign(player, { x: .5, z: 13.1, yaw: .2, pitch: -.6 }); }
 load();
 revealed = robot.revealed(terrain.heightAt);
-hud(); if (TEST === 'desmonte') { setMode(true); hint('Mire num ponto azul e segure · a oficina fica atrás da cabeça'); }
+hud(); if (TEST === 'final') goCity(true);
+if (TEST === 'desmonte') { setMode(true); hint('Mire num ponto azul e segure · a oficina fica atrás da cabeça'); }
 hintTimer = setTimeout(() => $('hint').style.opacity = 0, 6000);
 
 let eye = terrain.heightAt(player.x, player.z) + 1.65, walk = 0;
 const clock = new THREE.Clock();
 function frame(dt) {
+  if (city.active) {
+    const mf = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
+    const ms = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+    return city.update(dt, mf, ms);
+  }
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
   const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
   const speed = 3.2 * dt / Math.max(1, Math.hypot(f, s));
@@ -240,8 +268,9 @@ function frame(dt) {
   player.z = Math.min(36, Math.max(-22, player.z + (-cos * f - sin * s) * speed));
   if (f || s) walk += dt * 9;
   let ground = Math.max(terrain.heightAt(player.x, player.z), robot.topAt(player.x, player.z));
-  // Na desmontagem, um andaime imaginário deixa ver o topo da cabeça.
-  if (dismantling && Math.abs(player.x) < 3.5 && player.z > 6 && player.z < 14.5) ground = Math.max(ground, -1.25);
+  // Na desmontagem, um andaime imaginário põe a visão acima da peça da vez.
+  const t = dismantling && dismantle.nearest(player.x, player.z);
+  if (t && t.distance < 3.5) ground = Math.max(ground, t.pos.y - .1);
   eye += (ground + 1.65 - eye) * Math.min(1, dt * 8);
   kickAmount *= Math.exp(-dt * 9);
   camera.position.set(player.x, eye + Math.sin(walk) * .025 - kickAmount * .035, player.z);
@@ -260,4 +289,4 @@ function frame(dt) {
 }
 renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), .05)));
 addEventListener('pagehide', save);
-window.__game = { dismantle, setMode, version: VERSION, bots, hud, sky, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };
+window.__game = { camera, city, goCity, dismantle, setMode, version: VERSION, bots, hud, sky, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };
