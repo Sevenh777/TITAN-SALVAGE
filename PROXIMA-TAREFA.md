@@ -1,6 +1,6 @@
 # Próxima tarefa — Protótipo 01: escavação satisfatória
 
-**Situação (28/12/2026):** implementado na branch `prototype/01-escavacao-animada`, ver `RELATORIO-P01.md`. Próximo passo: teste em celular físico e aprovação antes de ir para a main.
+**Situação (28/12/2026):** versão 0.1.1 aprovada por Pedro Henrique como versão principal (`main`), ver `RELATORIO-P01.md`. Próximo passo: definir com ele a próxima etapa.
 
 Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 

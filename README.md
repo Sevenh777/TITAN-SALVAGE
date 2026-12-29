@@ -5,7 +5,7 @@
 Uma experiência 3D relaxante de escavação, recuperação de sucata e evolução de ferramentas. Comece com quase nada diante de uma tarefa gigantesca e descubra, aos poucos, o que existe sob a terra.
 
 ## Estado
-Conceito definido; ainda não existe versão jogável. Todas as metas deste documento são propostas de desenvolvimento, não funcionalidades entregues.
+Protótipo de escavação jogável (0.1.1), ver [relatório](RELATORIO-P01.md). As demais etapas ainda são propostas.
 
 ## Documentação interna
 - [Documento de design (GDD)](docs/GDD.md) — visão completa, decisões, progressão e final (contém spoilers).
