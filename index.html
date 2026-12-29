@@ -18,7 +18,7 @@ button:disabled{opacity:.45}
 #reset{position:fixed;right:10px;bottom:10px;background:rgba(255,255,255,.7);font-size:12px}
 #hint{left:50%;bottom:40px;transform:translateX(-50%);white-space:nowrap;transition:opacity .6s;pointer-events:none}
 #aim{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000a;pointer-events:none}
-#aim::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
+#aim[hidden]{display:none}#aim::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
 #hint{margin-bottom:0}
 #rotate{position:fixed;inset:0;z-index:5;display:none;place-content:center;text-align:center;background:#3a2412;padding:32px;font-size:20px}#rotate span{font-size:56px}
 @media(orientation:portrait) and (pointer:coarse){#rotate{display:grid}}

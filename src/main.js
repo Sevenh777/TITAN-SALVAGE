@@ -7,14 +7,17 @@ import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 import { createWorkshop, WORKSHOP } from './workshop.js';
 
-const VERSION = '0.8.0', KEY = 'titan-salvage:p01';
+const VERSION = '0.9.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
   ...[200, 480, 730, 1050, 1400].map((p, i) => step('shovel', i + 1, p)),
-  ...[1950, 2250, 3000, 4000].map((p, i) => step('vacuum', i + 1, p)),
-  ...[5200, 7300, 9800, 13000].map((p, i) => step('excavator', i + 1, p))];
+  ...[1950, 2250, 2700, 3200].map((p, i) => step('vacuum', i + 1, p)),
+  ...[3600, 4200, 4800].map((p, i) => step('dozer', i + 1, p)),
+  ...[5000, 6000, 7500, 9000].map((p, i) => step('excavator', i + 1, p))];
 const VACUUM_STEP = STEPS.findIndex(s => s.tool === 'vacuum');
+// Saves da 0.8.0 não tinham o trator: quem já estava na escavadeira continua nela.
+const LADDER = 2, DOZER_STEP = STEPS.findIndex(s => s.tool === 'dozer');
 const botPrice = n => Math.round(800 * 1.8 ** n);
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -49,7 +52,7 @@ let kickAmount = 0, revealed = 0;
 const rig = createRig(scene, camera, {
   terrain, robot, particles, sound,
   kick: a => kickAmount = a,
-  onRemoved: v => { state.credits += v * 10; hud(); },
+  onRemoved: v => { state.credits += v * 10; if (rig.tool === 'dozer') botDug = true; hud(); },
   onDone: () => { revealed = robot.revealed(terrain.heightAt); hud(); save(); },
 });
 let botDug = false;
@@ -65,6 +68,7 @@ let couldBuy = false;
 function guide() {
   const near = nearShop(), dx = WORKSHOP.x - player.x, dz = WORKSHOP.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   $('shop').hidden = !near;
+  $('aim').hidden = !!TOOLS[rig.tool].drive;
   $('arrow').style.transform = `rotate(${Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos)}rad)`;
   $('arrow').hidden = near;
   $('dist').textContent = near ? 'Você está na oficina' : `Oficina a ${Math.round(distance())} m` + (affordable() ? ' · dá para melhorar!' : '');
@@ -88,7 +92,7 @@ function hud() {
   couldBuy = can;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, world: WORLD, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, world: WORLD, ladder: LADDER, ...state, player, time: sky.time, sand: terrain.serialize() })); } catch {}
 }
 function load() {
   try {
@@ -96,7 +100,7 @@ function load() {
     // Outro terreno (0.8.0): o jogo recomeça e o save anterior fica guardado numa cópia.
     if (d.world !== WORLD) { localStorage.setItem(`${KEY}:mundo${d.world ?? 1}`, JSON.stringify(d)); return; }
     terrain.load(d.sand); Object.assign(player, d.player);
-    state.credits = d.credits; state.step = d.step; state.bots = d.bots; sky.setTime(d.time);
+    state.credits = d.credits; state.step = d.ladder !== LADDER && d.step >= DOZER_STEP ? d.step + 3 : d.step; state.bots = d.bots; sky.setTime(d.time);
     rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
   } catch {}
 }
@@ -111,6 +115,7 @@ const ray = new THREE.Raycaster();
 let lastClank = 0;
 function digAt(cx, cy) {
   if (rig.busy) return;
+  if (TOOLS[rig.tool].drive) return hint('Dirija pelo analógico: a lâmina leva a areia');
   ray.setFromCamera(new THREE.Vector2(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2), camera);
   const sandHit = terrain.raycast(ray.ray), metalHit = robot.raycast(ray.ray);
   if (metalHit && (!sandHit || metalHit.distance < sandHit.distance)) {
@@ -173,7 +178,7 @@ $('buy').addEventListener('click', () => {
   const next = STEPS[state.step + 1];
   if (!next || !nearShop() || state.credits < next.price || rig.busy) return;
   state.credits -= next.price; state.step++; rig.setTool(next.tool, next.lv); hud(); save();
-  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Segure para cavar sem parar', vacuum: 'Segure para aspirar', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
+  hint(next.lv > 1 ? `Nível ${next.lv}: leva mais areia` : { shovel: 'Segure para cavar sem parar', vacuum: 'Segure para aspirar', dozer: 'Empurre o analógico para frente para arrastar a areia', excavator: 'Mire e toque: a escavadeira cava' }[next.tool] || 'Nova ferramenta');
 });
 $('bot').addEventListener('click', () => {
   if (!nearShop() || state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
@@ -193,6 +198,8 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
+// Link de teste: começa direto numa ferramenta, com save separado do jogo.
+if (TEST) { state.step = STEPS.findIndex(s => s.tool === TEST); rig.setTool(TEST, 1); Object.assign(player, { x: -14, z: 14, yaw: -1.57 }); }
 load();
 revealed = robot.revealed(terrain.heightAt);
 hud(); hintTimer = setTimeout(() => $('hint').style.opacity = 0, 6000);
@@ -200,15 +207,19 @@ hud(); hintTimer = setTimeout(() => $('hint').style.opacity = 0, 6000);
 let eye = terrain.heightAt(player.x, player.z) + 1.65, walk = 0;
 const clock = new THREE.Clock();
 function frame(dt) {
+  const drive = TOOLS[rig.tool].drive;
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
-  const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
-  const speed = 3.2 * dt / Math.max(1, Math.hypot(f, s));
+  let s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+  if (drive) { player.yaw -= s * 1.3 * dt; s = 0; } // no trator, o analógico para os lados vira o volante
+  const speed = (drive ? TOOLS[rig.tool].speed : 3.2) * dt / Math.max(1, Math.hypot(f, s));
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   player.x = Math.min(22, Math.max(-22, player.x + (-sin * f + cos * s) * speed));
   player.z = Math.min(36, Math.max(-22, player.z + (-cos * f - sin * s) * speed));
-  if (f || s) walk += dt * 9;
+  if ((f || s) && !drive) walk += dt * 9;
   const ground = Math.max(terrain.heightAt(player.x, player.z), robot.topAt(player.x, player.z));
-  eye += (ground + 1.65 - eye) * Math.min(1, dt * 8);
+  const height = drive ? 2.8 : 1.65;
+  eye += (ground + height - eye) * Math.min(1, dt * 8);
+  rig.dozer.update(dt, player, eye - height, player.yaw, f > .2);
   kickAmount *= Math.exp(-dt * 9);
   camera.position.set(player.x, eye + Math.sin(walk) * .025 - kickAmount * .035, player.z);
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);

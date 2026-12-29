@@ -111,6 +111,25 @@ export function createTerrain(scene) {
     return vol;
   }
 
+  // Lâmina: rebaixa a faixa à frente até "floor", sem passar de "max" m³ por chamada.
+  function blade(x, z, yaw, width, length, floor, max) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), reach = Math.hypot(width, length) / 2, level = Math.max(FLOOR, floor);
+    const R = Math.ceil(reach / CELL), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
+    const cells = []; let avail = 0;
+    for (let j = Math.max(1, cj - R); j <= Math.min(N - 1, cj + R); j++)
+      for (let i = Math.max(1, ci - R); i <= Math.min(N - 1, ci + R); i++) {
+        const dx = xOf(i) - x, dz = xOf(j) - z;
+        if (Math.abs(dx * fx + dz * fz) > length / 2 || Math.abs(dz * fx - dx * fz) > width / 2) continue;
+        const k = j * V + i;
+        if (h[k] > level) { cells.push(k, i, j); avail += (h[k] - level) * CELL * CELL; }
+      }
+    if (!avail) return 0;
+    const part = Math.min(1, max / avail);
+    for (let n = 0; n < cells.length; n += 3) { const k = cells[n]; h[k] -= (h[k] - level) * part; paint(k, xOf(cells[n + 1]), xOf(cells[n + 2])); }
+    touch(x, z, reach * 2); dirty = true;
+    return avail * part;
+  }
+
   const MAX_STEP = CELL * .95;
   function relax() {
     const [i0, i1, j0, j1] = slide.b;
@@ -175,5 +194,5 @@ export function createTerrain(scene) {
   }
 
   reset();
-  return { heightAt, dig, raycast, update, reset, serialize, load };
+  return { heightAt, dig, blade, raycast, update, reset, serialize, load };
 }

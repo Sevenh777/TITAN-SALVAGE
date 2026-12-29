@@ -37,3 +37,5 @@ Construir uma página jogável 3D que prove a sensação de escavar e revelar um
 Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar somente o escopo, testar, registrar versão e commit, disponibilizar link de teste quando possível. Não publicar na main sem aprovação de Pedro Henrique. Evitar reauditorias e leituras redundantes. Fazer alterações pequenas e reversíveis.
 
 **0.8.0 (oficina e ritmo):** aprovada e integrada à principal. Meta: 3 a 5 h para zerar o jogo. Próximo: ferramenta nova e mais melhorias; depois, desmontagem.
+
+**0.9.0 (trator de lâmina):** na branch `feature/trator`, falta aprovar. Depois: desmontagem.
