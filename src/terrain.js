@@ -69,7 +69,7 @@ export function createTerrain(scene) {
   const xOf = i => -HALF + i * CELL;
   function paint(k, x, z) {
     mark(k % V, (k / V) | 0);
-    const depth = Math.min(1, Math.max(0, (baseHeight(x, z) - h[k]) / 5));
+    const depth = Math.sqrt(Math.min(1, Math.max(0, (baseHeight(x, z) - h[k]) / 4.5))); // areia recém-cortada já escurece
     tmp.copy(dry).lerp(damp, depth).multiplyScalar(1 + .05 * noise(x * 3, z * 3 + h[k] * 9));
     col.setXYZ(k, tmp.r, tmp.g, tmp.b);
     pos.setY(k, h[k]);
@@ -128,6 +128,19 @@ export function createTerrain(scene) {
     for (let n = 0; n < cells.length; n += 3) { const k = cells[n]; h[k] -= (h[k] - level) * part; paint(k, xOf(cells[n + 1]), xOf(cells[n + 2])); }
     touch(x, z, reach * 2); dirty = true;
     return avail * part;
+  }
+
+  // Deposita "vol" m³ num montinho de raio r (as leiras que a lâmina deixa dos lados).
+  function pile(x, z, r, vol) {
+    const R = Math.ceil(r / CELL), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
+    const cells = []; let sum = 0;
+    for (let j = Math.max(1, cj - R); j <= Math.min(N - 1, cj + R); j++)
+      for (let i = Math.max(1, ci - R); i <= Math.min(N - 1, ci + R); i++) {
+        const q = ((xOf(i) - x) ** 2 + (xOf(j) - z) ** 2) / (r * r);
+        if (q < 1) { cells.push(j * V + i, i, j, 1 - q); sum += 1 - q; }
+      }
+    for (let n = 0; n < cells.length; n += 4) { const k = cells[n]; h[k] += vol * cells[n + 3] / (sum * CELL * CELL); paint(k, xOf(cells[n + 1]), xOf(cells[n + 2])); }
+    touch(x, z, r * 2); dirty = true;
   }
 
   const MAX_STEP = CELL * .95;
@@ -194,5 +207,5 @@ export function createTerrain(scene) {
   }
 
   reset();
-  return { heightAt, dig, blade, raycast, update, reset, serialize, load };
+  return { heightAt, dig, blade, pile, raycast, update, reset, serialize, load };
 }

@@ -31,9 +31,9 @@ export const UPGRADES = {
     { radius: 1.85, rate: .18, size: 1.28, color: '#6fc3cf' },
   ],
   dozer: [
-    { width: 2.3, cut: .3, rate: 1.3, speed: 2.2, color: '#e0a52b' },
-    { width: 2.8, cut: .32, rate: 1.5, speed: 2.4, color: '#d9622b' },
-    { width: 3.3, cut: .34, rate: 1.7, speed: 2.6, color: '#3d7187' },
+    { width: 2.3, cut: .65, rate: 2.2, speed: 1.7, color: '#e0a52b' },
+    { width: 2.8, cut: .7, rate: 2.5, speed: 1.9, color: '#d9622b' },
+    { width: 3.3, cut: .75, rate: 2.8, speed: 2.1, color: '#3d7187' },
   ],
   excavator: [
     { radius: 1.9, depth: .50, size: 1, color: '#e0a52b' },
@@ -92,7 +92,7 @@ const clamp01 = t => Math.min(1, Math.max(0, t));
 
 export function createRig(scene, camera, { terrain, robot, particles, sound, onRemoved, onDone, kick }) {
   const excavator = createExcavator(scene, camera, { terrain, robot, particles, sound, onRemoved, onDone, kick });
-  const dozer = createDozer(scene, { terrain, robot, particles, sound, onRemoved });
+  const dozer = createDozer(scene, { terrain, robot, particles, sound, onRemoved, kick });
   const models = { hand: glove(), shovel: shovel(), vacuum: nozzle() };
   let level = 1;
   models.hand.scale.setScalar(1.15);
