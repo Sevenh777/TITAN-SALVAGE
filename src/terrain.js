@@ -38,17 +38,18 @@ export function createTerrain(scene) {
   const map = grainTexture();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 });
   // Onde o vento bate, a própria superfície ondula e escorre para a frente.
-  const flow = { uBlow: { value: new THREE.Vector4(0, 0, 1, 0) }, uDir: { value: new THREE.Vector2(0, -1) }, uTime: { value: 0 } };
+  const flow = { uBlow: { value: new THREE.Vector4(0, 0, 1, 0) }, uDir: { value: new THREE.Vector2(0, -1) }, uTime: { value: 0 }, uLen: { value: 3 } };
   let blowing = 0;
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, flow);
-    const head = `uniform vec4 uBlow; uniform vec2 uDir; uniform float uTime; varying vec2 vSand;
+    const head = `uniform vec4 uBlow; uniform vec2 uDir; uniform float uTime; uniform float uLen; varying vec2 vSand;
       float sandHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float sandNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(sandHash(i), sandHash(i + vec2(1, 0)), f.x), mix(sandHash(i + vec2(0, 1)), sandHash(i + vec2(1, 1)), f.x), f.y); }
-      // (ao longo do vento, atravessado, força neste ponto)
+      // Cone: fino embaixo do bico, abrindo até a mira. (ao longo, atravessado em relação à largura, força)
       vec3 sandWind(vec2 w){ vec2 d = w - uBlow.xy; float a = dot(d, uDir), c = dot(d, vec2(-uDir.y, uDir.x));
-        return vec3(a, c, uBlow.w * smoothstep(1.5, .2, length(vec2(a > 0. ? a * .45 : a, c)) / uBlow.z)); }
+        float t = a / uLen, half_ = .05 + uBlow.z * clamp(t, 0., 1.2), q = c / half_;
+        return vec3(a, q, uBlow.w * smoothstep(1., .35, abs(q)) * smoothstep(.1, .5, t) * smoothstep(1.3, .9, t)); }
 `;
     shader.vertexShader = head + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vSand = position.xz;
@@ -57,7 +58,7 @@ export function createTerrain(scene) {
     shader.fragmentShader = head + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec3 fw = sandWind(vSand);
       if (fw.z > 0.) {
-        float streaks = sandNoise(vec2(fw.y * 16., fw.x * 2.5 - uTime * 11.)) - .5;
+        float streaks = sandNoise(vec2(fw.y * 9., fw.x * 2.5 - uTime * 11.)) - .5;
         float ripple = sin(fw.x * 15. - uTime * 17. + sandNoise(vSand * 3.) * 6.);
         diffuseColor.rgb *= 1. + fw.z * (streaks * .55 + ripple * .12);
       }`);
@@ -88,7 +89,7 @@ export function createTerrain(scene) {
     new THREE.MeshStandardMaterial({ color: dry, roughness: 1 }));
   skirt.receiveShadow = true; scene.add(skirt);
 
-  function blow(at, dir, radius) { flow.uBlow.value.set(at.x, at.z, radius, flow.uBlow.value.w); flow.uDir.value.set(dir.x, dir.z); blowing = .12; }
+  function blow(from, dir, width, length) { flow.uBlow.value.set(from.x, from.z, width, flow.uBlow.value.w); flow.uDir.value.set(dir.x, dir.z); flow.uLen.value = length; blowing = .12; }
   function animate(dt) {
     blowing -= dt; flow.uTime.value = (flow.uTime.value + dt) % 600;
     const u = flow.uBlow.value; u.w += ((blowing > 0 ? 1 : 0) - u.w) * Math.min(1, dt * 7);

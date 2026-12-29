@@ -56,23 +56,24 @@ export function createParticles(scene, heightAt, colorAt) {
     lcol.set([c.r * k.r, c.g * k.g, c.b * k.b, alpha, c.r * k.r, c.g * k.g, c.b * k.b, 0], nl * 8); nl++;
   }
   const air = new THREE.Color('#fffaf0'), tail = new THREE.Vector3(), head = new THREE.Vector3();
-  const gusts = Array.from({ length: 70 }, () => ({ t: Math.random(), a: 0, r: 0 }));
+  // Riscos de ar retos, todos nascendo na ponta do bico e abrindo em cone.
+  const gusts = Array.from({ length: 170 }, () => ({ t: Math.random(), a: Math.random() * Math.PI * 2, r: Math.sqrt(Math.random()) }));
   const jet = { on: false, from: new THREE.Vector3(), to: new THREE.Vector3(), radius: 1 };
   // Chamado a cada quadro enquanto sopra.
   function wind(from, to, radius) { jet.on = true; jet.from.copy(from); jet.to.copy(to); jet.radius = radius; }
-  const sideA = new THREE.Vector3(), sideB = new THREE.Vector3(), along = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const sideA = new THREE.Vector3(), sideB = new THREE.Vector3(), along = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dusty = new THREE.Color('#ffe6bd');
   function gustPoint(out, g, t) {
-    const spread = .05 + t * t * jet.radius * .75, a = g.a + t * 5;
-    return out.copy(jet.from).addScaledVector(along, t).addScaledVector(sideA, Math.cos(a) * spread * g.r).addScaledVector(sideB, Math.sin(a) * spread * g.r * .45);
+    const spread = .04 + t * jet.radius * g.r;
+    return out.copy(jet.from).addScaledVector(along, t).addScaledVector(sideA, Math.cos(g.a) * spread).addScaledVector(sideB, Math.sin(g.a) * spread * .55);
   }
   function updateGusts(dt) {
     if (!jet.on) return;
     jet.on = false; along.copy(jet.to).sub(jet.from);
     sideA.crossVectors(along, up).normalize(); sideB.crossVectors(sideA, along).normalize();
     for (const g of gusts) {
-      g.t += dt * (2.6 + g.r);
-      if (g.t > 1.05) { g.t = Math.random() * .2; g.a = Math.random() * Math.PI * 2; g.r = .2 + Math.random(); }
-      line(gustPoint(head, g, g.t), gustPoint(tail, g, Math.max(0, g.t - .11)), air, .2 * Math.sin(Math.PI * Math.min(1, g.t)));
+      g.t += dt * (3.2 + g.r);
+      if (g.t > 1) { g.t = Math.random() * .15; g.a = Math.random() * Math.PI * 2; g.r = Math.sqrt(Math.random()); }
+      line(gustPoint(head, g, g.t), gustPoint(tail, g, Math.max(0, g.t - .1)), g.r > .5 ? dusty : air, .38 * (1 - g.t * .7));
     }
   }
   // Grãos soprados: pedrinhas 3D com a cor do chão de onde saíram e a mesma luz e material da duna.
@@ -89,6 +90,13 @@ export function createParticles(scene, heightAt, colorAt) {
     g.life = .8 + Math.random() * 1.1;
     g.s = r > .993 ? .03 + Math.random() * .02 : .008 + r * r * .014; // alguns torrões entre muitos grãos finos
     bits.setColorAt(i, colorAt(at.x, at.z, tone).multiplyScalar(.9 + Math.random() * .22));
+    bits.instanceColor.needsUpdate = true; live = 3;
+  }
+  // Poeira fina que sai da ponta junto com o ar.
+  function spray(from, vel, life) {
+    const i = nb = (nb + 1) % BITS, g = B[i];
+    g.p.copy(from); g.v.copy(vel); g.push.set(0, 8, 0); g.life = life; g.s = .004 + Math.random() * .006;
+    bits.setColorAt(i, colorAt(from.x + vel.x * life, from.z + vel.z * life, tone).multiplyScalar(.9 + Math.random() * .3));
     bits.instanceColor.needsUpdate = true; live = 3;
   }
   function updateBits(dt) {
@@ -197,7 +205,7 @@ export function createParticles(scene, heightAt, colorAt) {
   }
   const tint = color => { uniforms.light.value.copy(color); for (const d of puffs) d.s.material.color.copy(color); };
   const resize = h => uniforms.scale.value = h;
-  return { emit, suck, blow, wind, cloud, dust, update, tint, resize };
+  return { emit, suck, blow, spray, wind, cloud, dust, update, tint, resize };
 }
 
 export function createSound() {

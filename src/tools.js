@@ -202,25 +202,29 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     sound.blower(on); 
     if (on) {
       m.updateMatrixWorld(true); mouth.copy(m.position);
-      particles.wind(mouth, aim, T.radius);
-      const away = new THREE.Vector3(aim.x - camera.position.x, 0, aim.z - camera.position.z).normalize();
-      const side = new THREE.Vector3(-away.z, 0, away.x), push = away.clone().multiplyScalar(11);
-      terrain.blow(aim, away, T.radius);
-      const spot = (s, f) => {
-        const p = aim.clone().addScaledVector(side, s * T.radius).addScaledVector(away, f * T.radius);
-        p.y = terrain.heightAt(p.x, p.z) + .06; return p;
-      };
-      // Leque de areia: sai rasteiro da mira, abre para os lados e sobe.
-      for (let n = Math.ceil(dt * 2400 * T.radius); n > 0; n--) {
-        const s = (Math.random() - .5) * 1.6, lift = Math.random();
-        // Começa devagar, rente ao chão; o vento acelera e levanta.
-        particles.blow(spot(s * (.25 + Math.random() * .45), (Math.random() - .6) * .8),
-          away.clone().multiplyScalar(.6 + Math.random() * 3).addScaledVector(side, s * 2.2).setY(.35 + lift * lift * 3.8), push);
+      particles.wind(mouth, aim, T.radius * .7);
+      // Tudo se organiza num cone que nasce no bico: chão, grãos e poeira.
+      const away = new THREE.Vector3(aim.x - mouth.x, 0, aim.z - mouth.z), length = Math.max(1, away.length());
+      away.normalize();
+      const side = new THREE.Vector3(-away.z, 0, away.x), width = T.radius * .7;
+      terrain.blow(mouth, away, width, length);
+      const dir = new THREE.Vector3(), push = new THREE.Vector3();
+      for (let n = Math.ceil(dt * 2200 * T.radius); n > 0; n--) {
+        const t = .5 + Math.random() * .65, s = (Math.random() - .5) * 2, lift = Math.random();
+        const p = mouth.clone().addScaledVector(away, length * t).addScaledVector(side, s * width * t);
+        dir.copy(away).multiplyScalar(length).addScaledVector(side, s * width).normalize(); // abre a partir do bico
+        particles.blow(p, dir.clone().multiplyScalar(.8 + Math.random() * 3).setY(.3 + lift * lift * 3.2), push.copy(dir).multiplyScalar(11));
+      }
+      for (let n = Math.ceil(dt * 500); n > 0; n--) {
+        const v = aim.clone().sub(mouth), reach = v.length(), speed = 9 + Math.random() * 6;
+        v.addScaledVector(side, (Math.random() - .5) * 2 * width).add(new THREE.Vector3(0, (Math.random() - .3) * width * .7, 0)).normalize().multiplyScalar(speed);
+        particles.spray(mouth, v, reach / speed * (.5 + Math.random() * .5));
       }
       puff -= dt;
       if (puff <= 0) {
-        puff = .07; const s = (Math.random() - .5) * 1.4;
-        particles.cloud(spot(s * .5, .3), away.clone().multiplyScalar(3.5 + Math.random() * 2).addScaledVector(side, s * 2).setY(1.1 + Math.random()), T.radius * .8);
+        puff = .08; const s = (Math.random() - .5) * 1.2;
+        const p = aim.clone().addScaledVector(side, s * width * .5); p.y = terrain.heightAt(p.x, p.z) + .06;
+        particles.cloud(p, away.clone().multiplyScalar(3 + Math.random() * 2).addScaledVector(side, s * 1.4).setY(1 + Math.random()), T.radius * .5);
       }
       carry += dt;
       if (carry >= .05) {
