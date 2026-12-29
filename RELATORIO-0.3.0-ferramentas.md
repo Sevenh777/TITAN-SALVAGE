@@ -12,3 +12,6 @@
 
 ## 0.3.1
 Mira no centro: a ferramenta age onde a mira aponta; tocar ou segurar em qualquer lugar da tela. Testado em tela emulada em paisagem.
+
+## 0.3.2
+Corrige o olhar que podia travar no celular (a causa provável era o pedido de tela cheia no primeiro toque, agora removido; cada dedo é acompanhado separadamente). Testado com toque emulado, inclusive andando e olhando juntos. O problema não foi reproduzido no emulador; falta confirmar no celular.

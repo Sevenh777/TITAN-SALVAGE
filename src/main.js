@@ -6,7 +6,7 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.3.1', KEY = 'titan-salvage:p01';
+const VERSION = '0.3.2', KEY = 'titan-salvage:p01';
 // Escada de ferramentas (preços provisórios).
 const LADDER = ['hand', 'shovel', 'bigShovel', 'vacuum'], PRICES = [0, 30, 120, 350];
 const botPrice = n => Math.round(500 * 1.6 ** n);
@@ -95,29 +95,31 @@ function digAt(cx, cy) {
 const digAim = () => digAt(innerWidth / 2, innerHeight / 2);
 
 // Toque/mouse: toque curto em qualquer lugar cava, arrastar olha, segurar repete.
-let look = null;
+// Cada dedo é acompanhado separadamente: um toque "perdido" nunca bloqueia os próximos.
+const fingers = new Map();
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', ev => {
-  sound.unlock(); if (look) return;
-  if (coarse && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
-  look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, at: performance.now() };
-  canvas.setPointerCapture(ev.pointerId);
+  sound.unlock();
+  fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, digging: false, at: performance.now() });
+  try { canvas.setPointerCapture(ev.pointerId); } catch {}
 });
 canvas.addEventListener('pointermove', ev => {
-  if (look?.id !== ev.pointerId) return;
-  if (Math.hypot(ev.clientX - look.sx, ev.clientY - look.sy) > 10) look.moved = true;
-  if (look.moved) {
-    player.yaw -= (ev.clientX - look.x) * .0045;
-    player.pitch = Math.min(1.2, Math.max(-1.35, player.pitch - (ev.clientY - look.y) * .0045));
+  const f = fingers.get(ev.pointerId); if (!f) return;
+  if (Math.hypot(ev.clientX - f.sx, ev.clientY - f.sy) > 10) f.moved = true;
+  if (f.moved) {
+    player.yaw -= (ev.clientX - f.x) * .0045;
+    player.pitch = Math.min(1.2, Math.max(-1.35, player.pitch - (ev.clientY - f.y) * .0045));
   }
-  look.x = ev.clientX; look.y = ev.clientY;
+  f.x = ev.clientX; f.y = ev.clientY;
 });
 const release = ev => {
-  if (look?.id !== ev.pointerId) return;
-  if (ev.type === 'pointerup' && !look.moved && !look.digging && performance.now() - look.at < 450) digAim();
-  look = null;
+  const f = fingers.get(ev.pointerId); if (!f) return;
+  fingers.delete(ev.pointerId);
+  if (ev.type === 'pointerup' && !f.moved && !f.digging && performance.now() - f.at < 450) digAim();
 };
-canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
+addEventListener('blur', () => fingers.clear());
+document.addEventListener('visibilitychange', () => fingers.clear());
 
 const keys = {};
 addEventListener('keydown', e => keys[e.code] = true);
@@ -180,7 +182,8 @@ function frame(dt) {
   camera.position.set(player.x, eye + Math.sin(walk) * .025 - kickAmount * .035, player.z);
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);
   camera.updateMatrixWorld();
-  if (look && TOOLS[rig.tool].hold && (look.digging || (!look.moved && performance.now() - look.at > 250))) { look.digging = true; digAim(); }
+  if (TOOLS[rig.tool].hold) for (const g of fingers.values())
+    if (g.digging || (!g.moved && performance.now() - g.at > 250)) { g.digging = true; digAim(); break; }
   if (keys.Space) digAim();
   sky.update(dt); particles.tint(sky.daylight);
   rig.update(dt); bots.update(dt); terrain.update(); particles.update(dt);
