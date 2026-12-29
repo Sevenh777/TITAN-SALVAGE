@@ -1,6 +1,13 @@
 # Próxima tarefa — Protótipo 01: escavação satisfatória
 
-**Situação (28/12/2026):** versão 0.3.2 na `main` (escavação, dia e noite, grãos, ferramentas, robôs, mira central, paisagem), aprovada por Pedro Henrique; ver `RELATORIO-0.3.0-ferramentas.md`. Próximo passo a definir com ele.
+**Situação (28/12/2026):** versão 0.5.0 na `main`, aprovada por Pedro Henrique; ver `RELATORIO-0.4.0-escavadeira.md`.
+
+**Fila combinada com ele:**
+- Escavadeira com 3 níveis.
+- Oficina física no deserto: andar até ela para comprar as melhorias.
+- Refinamento visual (a escavadeira está muito quadrada) e das animações, principalmente a areia sendo sugada.
+
+**Limitação conhecida:** o robô tem só cabeça, ombros, peito e braços (parciais). "Revelado 100%" se refere a essa parte; o corpo inteiro ainda não foi modelado.
 
 Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 
