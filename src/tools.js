@@ -267,9 +267,18 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     return { p: new THREE.Vector3(cr('x'), cr('y'), cr('z')), q: a.q.clone().slerp(b.q, ease(u)) };
   }
 
+  // Durante a desmontagem a ferramenta de escavar fica guardada.
+  let stowed = false;
+  function stow(on) {
+    if (on === stowed) return;
+    stowed = on; feed = 0; act = null; sound.vacuum(false); sound.blower(false);
+    for (const k in models) models[k].visible = !on && k === id;
+    if (on) arm.visible = hose.visible = false;
+  }
   function update(dt) {
     idle += dt;
     excavator.update(dt);
+    if (stowed) return;
     if (id === 'excavator') { arm.visible = hose.visible = false; return; }
     if (id === 'vacuum') { updateVacuum(dt); placeArm(); placeHose(); return; }
     hose.visible = false;
@@ -304,5 +313,5 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     load.visible = fill > .02;
     load.scale.set(size * fill, size * .55 * fill, size * fill);
   }
-  return { start, update, setTool, get tool() { return id; }, get busy() { return excavator.busy || (!!act && !act.vacuum); }, excavator };
+  return { start, update, setTool, stow, get tool() { return id; }, get busy() { return excavator.busy || (!!act && !act.vacuum); }, excavator };
 }

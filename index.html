@@ -18,6 +18,9 @@ button:disabled{opacity:.45}
 #reset{position:fixed;right:10px;bottom:10px;background:rgba(255,255,255,.7);font-size:12px}
 #hint{left:50%;bottom:40px;transform:translateX(-50%);white-space:nowrap;transition:opacity .6s;pointer-events:none}
 #aim{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000a;pointer-events:none}
+#mode{position:fixed;right:10px;bottom:56px}#mode[hidden],#kit[hidden]{display:none}
+#work{position:fixed;left:50%;top:calc(50% + 24px);transform:translateX(-50%);color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
+#aim.working{background:conic-gradient(#48ecff var(--p),rgba(0,0,0,.25) 0);width:30px;height:30px;margin:-7px 0 0 -7px}
 #aim::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
 #hint{margin-bottom:0}
 #rotate{position:fixed;inset:0;z-index:5;display:none;place-content:center;text-align:center;background:#3a2412;padding:32px;font-size:20px}#rotate span{font-size:56px}
@@ -29,7 +32,8 @@ button:disabled{opacity:.45}
 <body>
 <div id="rotate"><span>⟳</span><p>Vire o celular para jogar em paisagem</p></div>
 <div id="hud" class="box"><div>Créditos: <b id="credits">0</b></div><div>Ferramenta: <b id="tool">Mão</b></div><div>Revelado: <b id="pct">0%</b></div><div><span id="arrow">↑</span> <span id="dist"></span></div></div>
-<div id="shop" class="box"><button id="buy" disabled>Comprar pá · 30</button> <button id="bot" hidden></button></div>
+<div id="shop" class="box"><button id="buy" disabled>Comprar pá · 30</button> <button id="kit" hidden></button><button id="bot" hidden></button></div>
+<button id="mode" hidden></button><div id="work"></div>
 <div id="hint" class="box">Toque para cavar a duna · a oficina fica atrás de você</div>
 <div id="aim"></div>
 <div id="stick"><div id="knob"></div></div>

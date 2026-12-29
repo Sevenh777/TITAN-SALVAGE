@@ -255,5 +255,17 @@ export function createSound() {
     }
     wind.gain.setTargetAtTime(on ? .28 : 0, ctx.currentTime, .12);
   }
-  return { unlock, sand, clank, vacuum, blower };
+  // Motor das ferramentas elétricas: tom e volume por ferramenta.
+  let drive;
+  function motor(freq) {
+    if (!ctx) return;
+    if (!drive) {
+      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = 0;
+      o.connect(f).connect(g).connect(ctx.destination); o.start(); drive = { o, g };
+    }
+    if (freq) drive.o.frequency.setTargetAtTime(freq * (.97 + Math.random() * .06), ctx.currentTime, .03);
+    drive.g.gain.setTargetAtTime(freq ? .05 : 0, ctx.currentTime, .05);
+  }
+  return { unlock, sand, clank, vacuum, blower, motor };
 }

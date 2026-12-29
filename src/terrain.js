@@ -208,5 +208,13 @@ export function createTerrain(scene) {
   }
 
   reset();
-  return { blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load };
+  // Só para o link de teste: tira a areia de cima do robô inteiro.
+  function expose() {
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+      const x = xOf(i), z = xOf(j), t = Math.min(1, Math.max(0, (HALF - Math.max(Math.abs(x), Math.abs(z)) - 3) / 3.5));
+      h[j * V + i] = baseHeight(x, z) * (1 - t) - 3.55 * t;
+    }
+    refreshAll();
+  }
+  return { expose, blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load };
 }

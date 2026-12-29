@@ -75,21 +75,26 @@ export function createRobot(scene) {
   }
 
   // Cabeça: a crista fica para fora da areia, é a pista.
-  const head = part('cabeça'); head.position.set(0, -2.6, 10); head.rotation.set(.06, 0, -.07);
+  // Quatro peças, na ordem em que saem na desmontagem.
+  const headPiece = name => { const g = part(name); g.position.set(0, -2.6, 10); g.rotation.set(.06, 0, -.07); return g; };
+  const visor = headPiece('viseira'), sides = headPiece('laterais'), crest = headPiece('crista'), head = headPiece('núcleo da cabeça');
   add(head, box(2.6, 2.2, 2.7, .6), teal);
   add(head, box(2.9, 1.0, 1.9, .3), frame, 0, -.45, .1);
-  add(head, box(2.1, .5, 1.5, .2), ivory, 0, 1.08, -.25);
-  add(head, box(2.0, .46, .4, .12), rubber, 0, .34, 1.28);
-  add(head, box(1.66, .17, .12, .05), glow, 0, .36, 1.5);
-  add(head, box(.22, 1.7, 1.9, .08), orange, 0, 1.85, -.2, -.14);
-  add(head, box(1.0, .5, .5, .12), ivory, 0, -.55, 1.34, -.2);
-  vent(head, 0, -.95, 1.45, 1, 1.2);
+  add(crest, box(2.1, .5, 1.5, .2), ivory, 0, 1.08, -.25);
+  add(visor, box(2.0, .46, .4, .12), rubber, 0, .34, 1.28);
+  add(visor, box(1.66, .17, .12, .05), glow, 0, .36, 1.5);
+  add(visor, box(2.0, .2, .8, .08), ivory, 0, 1.12, .92);
+  add(visor, box(1.1, .06, .2, .02), orange, 0, 1.23, .92);
+  add(crest, box(.22, 1.7, 1.9, .08), orange, 0, 1.85, -.2, -.14);
+  add(visor, box(1.0, .5, .5, .12), ivory, 0, -.55, 1.34, -.2);
+  vent(visor, 0, -.95, 1.45, 1, 1.2);
   for (const s of [-1, 1]) {
-    add(head, cyl(.56, .3, 24), frame, s * 1.42, 0, -.1, 0, 0, Math.PI / 2);
-    add(head, new THREE.TorusGeometry(.38, .06, 8, 24), glow, s * 1.6, 0, -.1, 0, Math.PI / 2);
-    add(head, box(.34, 1.0, 1.1, .1), ivory, s * 1.25, -.3, .85, 0, s * .35);
-    rod(head, V(s * 1.45, .3, -.5), V(s * 1.75, 2.65, -1.2), .05, chrome);
-    vent(head, s * .62, 1.3, .25, 3, .55);
+    add(sides, cyl(.56, .3, 24), frame, s * 1.42, 0, -.1, 0, 0, Math.PI / 2);
+    add(sides, new THREE.TorusGeometry(.38, .06, 8, 24), glow, s * 1.6, 0, -.1, 0, Math.PI / 2);
+    add(sides, box(.34, 1.0, 1.1, .1), ivory, s * 1.25, -.3, .85, 0, s * .35);
+    add(sides, box(.5, .2, 1.3, .08), teal, s * 1.25, .98, -.1, 0, 0, s * -.3);
+    rod(sides, V(s * 1.45, .3, -.5), V(s * 1.75, 2.65, -1.2), .05, chrome);
+    vent(crest, s * .62, 1.3, .25, 3, .55);
   }
   const neck = part('pescoço');
   rod(neck, V(0, -2.95, 8.7), V(0, -2.7, 7.2), .75, frame);
@@ -223,5 +228,15 @@ export function createRobot(scene) {
     for (let t = .2; t < max; t += .1) { ray.at(t, q); if (q.y <= topAt(q.x, q.z)) return { distance: t }; }
     return null;
   }
-  return { revealed, raycast, topAt, parts };
+  // Refaz a grade numa área quando peças saem do lugar (ou voltam).
+  function retop(box) {
+    const cell = v => Math.min(N - 1, Math.max(0, Math.floor((v + SIZE / 2) / CELL)));
+    group.updateMatrixWorld(true);
+    for (let j = cell(box.min.z); j <= cell(box.max.z); j++) for (let i = cell(box.min.x); i <= cell(box.max.x); i++) {
+      down.set(V(-SIZE / 2 + (i + .5) * CELL, 8, -SIZE / 2 + (j + .5) * CELL), dir);
+      const hit = down.intersectObjects(parts.filter(p => p.visible), true)[0];
+      top[j * N + i] = hit ? hit.point.y : -Infinity;
+    }
+  }
+  return { revealed, raycast, topAt, retop, parts };
 }
