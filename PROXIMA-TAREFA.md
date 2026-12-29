@@ -45,3 +45,7 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 - 0.12.0 integrada à main (aprovada pelo dono): os três atos jogáveis.
 - Próximo: refinamento geral (som e visual das ferramentas, cidade, animações) e ajuste de ritmo/preços jogando de verdade.
+
+## Horizonte · 0.13.0
+- Refinamento audiovisual na branch `feature/horizonte-0.13.0`, aguardando aprovação. Consulte [o relatório](RELATORIO-0.13.0-horizonte.md).
+- Próximo teste em Android físico, com e sem fones, em diferentes horas do ciclo e com bots. Conferir fluidez e se a música e os motores cansam depois de uma sessão longa. A economia continua igual à de 0.12.0.

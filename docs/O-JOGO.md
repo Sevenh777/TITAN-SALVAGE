@@ -1,6 +1,6 @@
 # TITAN: Salvage — o que é o jogo
 
-Versão descrita: 0.12.0. O nome é provisório. **O final está no último item (spoiler).**
+Versão descrita: 0.13.0. O nome é provisório. **O final está no último item (spoiler).**
 
 ## Em uma frase
 Jogo 3D relaxante, em primeira pessoa, em que você desenterra um robô gigante no deserto e o desmonta peça por peça, evoluindo as ferramentas no caminho.
@@ -64,7 +64,7 @@ São 232 fixações: cabeça, pescoço, mãos, braços, ombros, pés, pernas, co
 Deserto com ciclo de dia e noite (um dia dura 4 minutos). O progresso é salvo no próprio navegador; "Recomeçar" apaga.
 
 ## Estado atual
-Jogável do começo ao fim. Falta: refinar visual, animações e sons, ajustar preços e duração e testar o desempenho em celular.
+Jogável do começo ao fim. A edição Horizonte está em teste. Faltam sessões longas e validação em celular físico.
 
 ## Rodar o projeto
 HTML e JavaScript com Three.js, sem etapa de montagem. Na pasta do projeto: `python3 -m http.server` e abra `http://localhost:8000`. Precisa de internet para carregar o Three.js.
@@ -72,7 +72,9 @@ HTML e JavaScript com Three.js, sem etapa de montagem. Na pasta do projeto: `pyt
 | Arquivo | Parte do jogo |
 | --- | --- |
 | `src/main.js` | regras, compras, controles e salvamento |
-| `src/terrain.js`, `src/effects.js` | areia, partículas e sons |
+| `src/terrain.js`, `src/effects.js` | areia e partículas |
+| `src/audio.js`, `audio/horizonte.mp3` | efeitos, ambiente e música |
+| `src/hud.css`, `src/horizon.js`, `src/detail.js` | interface, paisagem e materiais |
 | `src/robot.js` | o robô |
 | `src/tools.js`, `src/excavator.js`, `src/bots.js` | escavação |
 | `src/dismantle.js` | desmontagem |
