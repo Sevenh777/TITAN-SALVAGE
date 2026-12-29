@@ -1,6 +1,6 @@
 # Protótipo 01: escavação (versão 0.1.0)
 
-- **Branch:** `prototype/01-excavacao` (não integrada à main)
+- **Branch:** `prototype/01-escavacao-animada` (não integrada à main)
 - **Arquivos:** `index.html`, `src/main.js`, `src/terrain.js`, `src/robot.js`, `src/tools.js`, `src/effects.js`
 - **Three.js:** 0.170.0 via jsDelivr
 - **Save:** `localStorage`, chave `titan-salvage:p01`, formato `v: 1`
@@ -21,3 +21,6 @@ Primeira pessoa no deserto; mão e pá (30 créditos, permite segurar); animaç�
 
 ## Rodar localmente
 `python3 -m http.server` na pasta do projeto e abrir `http://localhost:8000`.
+
+## Outras versões no repositório
+Já existiam as branches `prototype/01-excavacao` e `prototype/02-mina-vertical`, com outra implementação. Esta branch é independente e não altera nenhuma delas.

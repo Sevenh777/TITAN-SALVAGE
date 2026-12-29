@@ -1,6 +1,6 @@
 # Próxima tarefa — Protótipo 01: escavação satisfatória
 
-**Situação (28/12/2026):** implementado na branch `prototype/01-excavacao`, ver `RELATORIO-P01.md`. Próximo passo: teste em celular físico e aprovação antes de ir para a main.
+**Situação (28/12/2026):** implementado na branch `prototype/01-escavacao-animada`, ver `RELATORIO-P01.md`. Próximo passo: teste em celular físico e aprovação antes de ir para a main.
 
 Base: [GDD](docs/GDD.md). O nome TITAN: Salvage é provisório. Escopo original abaixo.
 
@@ -25,4 +25,4 @@ Construir uma página jogável 3D que prove a sensação de escavar e revelar um
 6. Registrar o que foi testado e o que permanece pendente em Android físico.
 
 ## Fluxo
-Criar branch `prototype/01-excavacao` a partir de main. Implementar somente o escopo, testar, registrar versão e commit, disponibilizar link de teste quando possível. Não publicar na main sem aprovação de Pedro Henrique. Evitar reauditorias e leituras redundantes. Fazer alterações pequenas e reversíveis.
+Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar somente o escopo, testar, registrar versão e commit, disponibilizar link de teste quando possível. Não publicar na main sem aprovação de Pedro Henrique. Evitar reauditorias e leituras redundantes. Fazer alterações pequenas e reversíveis.
