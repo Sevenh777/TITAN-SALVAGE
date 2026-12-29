@@ -51,22 +51,34 @@ function part(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
 // A origem de cada ferramenta é a ponta que entra na areia; o resto se estende para +Z.
 function glove() {
   const g = new THREE.Group(), leather = std('#7a4a2a'), cuff = std('#35545f'), cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 8);
-  for (let i = 0; i < 4; i++) {
-    const x = -.072 + i * .048;
-    part(g, cap(.022, .07), leather, x, -.012, .055, Math.PI / 2 - .35);
-    part(g, cap(.024, .06), leather, x, .012, .135, Math.PI / 2 - .08);
-  }
-  part(g, new THREE.SphereGeometry(.1, 16, 12), leather, 0, .012, .23).scale.set(1.05, .5, 1.05);
-  part(g, cap(.028, .09), leather, -.12, -.005, .2, Math.PI / 2, 0, -.6);
-  part(g, cap(.07, .12), cuff, 0, .02, .36, Math.PI / 2);
   const pad=std('#25383f',.72), trim=std('#f8bb61',.56,.26), bone=std('#e3d2b0',.55,.23);
   const panel=(m,w,h,d,x,y,z,rx=0)=>part(g,new RoundedBoxGeometry(w,h,d,1,.009),m,x,y,z,rx);
-  for(let i=0;i<4;i++){
-    const x=-.072+i*.048;
-    panel(pad,.038,.019,.059,x,.032,.133,-.08);
-    panel(bone,.035,.014,.036,x,.045,.158,-.22);
-    panel(pad,.036,.013,.04,x,.012,.068,-.35);
+  const fingers=[];
+  for (let i=0;i<4;i++) {
+    const base=new THREE.Group(), tip=new THREE.Group();
+    base.position.set(-.069+i*.046,.006,.18);
+    tip.position.z=-.081;
+    g.add(base); base.add(tip);
+    part(base,cap(.024,.05),leather,0,0,-.041,Math.PI/2);
+    part(tip,cap(.022,.042-[.008,0,.007,.022][i]),leather,0,0,-.031,Math.PI/2);
+    part(base,new RoundedBoxGeometry(.037,.018,.054,1,.007),pad,0,.021,-.04);
+    part(base,new RoundedBoxGeometry(.034,.014,.025,1,.006),bone,0,.026,-.011);
+    part(tip,new RoundedBoxGeometry(.035,.015,.036,1,.006),pad,0,.019,-.028);
+    fingers.push({base,tip});
   }
+  const thumb=new THREE.Group();g.add(thumb);thumb.position.set(-.079,0,.255);
+  part(thumb,cap(.031,.083),leather,0,0,-.055,Math.PI/2);
+  g.userData.curl = amount => {
+    fingers.forEach(({base,tip},i)=>{
+      base.rotation.x=-.105-amount*(.53+.066*i);
+      base.rotation.y=(1-amount)*(.11-.067*i);
+      tip.rotation.x=-.18-amount*(.84+.046*i);
+    });
+    thumb.rotation.set(-.24-amount*.41,.55-amount*.92,0,'YXZ');
+  };
+  g.userData.curl(0);
+  part(g, new THREE.SphereGeometry(.1, 16, 12), leather, 0, .012, .23).scale.set(1.05, .5, 1.05);
+  part(g, cap(.07, .12), cuff, 0, .02, .36, Math.PI / 2);
   panel(pad,.16,.029,.126,0,.056,.234);
   panel(leather,.137,.022,.095,0,.073,.234);
   for(const x of [-.042,0,.042]) panel(trim,.023,.009,.047,x,.084,.23).rotation.y=-.28;
@@ -91,11 +103,48 @@ function shovel() {
   for(const x of [-.088,.088]) part(g,new THREE.CapsuleGeometry(.012,.17,3,8),steel,x,.006,.211,Math.PI/2);
   for(const z of [.33,.39,.46]) part(g,new THREE.TorusGeometry(.041,.007,6,18),std('#324650'),0,.03,z);
   for (const s of [-1, 1]) part(g, new THREE.BoxGeometry(.022, .05, .27), steel, s * .148, .018, .2);
+  const scoop=new THREE.Group();scoop.add(...g.children);g.add(scoop);g.userData.blade=scoop;
   part(g, new THREE.CylinderGeometry(.033, .045, .18, 12), steel, 0, .03, .4, Math.PI / 2 - .12);
   part(g, new THREE.CylinderGeometry(.026, .026, .8, 12), wood, 0, .1, .86, Math.PI / 2 - .13);
-  part(g, new THREE.TorusGeometry(.07, .022, 8, 20), wood, 0, .16, 1.31, Math.PI / 2);
-  const h = glove(); h.position.set(.0, .075, .58); h.rotation.set(-.15, -.25, 0); g.add(h);
-  g.userData.hand = h;
+  // A mão de apoio envolve o eixo. A dominante fecha sobre a travessa em D.
+  const rubber=std('#25343a'), leather=std('#89512f'), sleeve=std('#36545f'), trim=std('#f5b457');
+  const rod=(parent,a,b,r,mat)=>{
+    const u=new THREE.Vector3(...a), v=new THREE.Vector3(...b), mid=u.clone().lerp(v,.5);
+    const mesh=part(parent,new THREE.CapsuleGeometry(r,u.distanceTo(v),3,10),mat,...mid.toArray());
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.sub(u).normalize());
+  };
+  for(const side of [-1,1]) rod(g,[0,.145,1.21],[side*.114,.17,1.38],.019,steel);
+  rod(g,[-.115,.17,1.38],[.115,.17,1.38],.026,rubber);
+  function grip(rear) {
+    const palm=new THREE.Group();g.add(palm);
+    if(rear){palm.position.set(0,.17,1.38);palm.rotation.y=Math.PI/2;}
+    else {palm.position.set(0,.085,.745);palm.rotation.x=-.13;palm.rotation.z=1.15;}
+    const block=(mat,w,h,d,x,y,z)=>part(palm,new RoundedBoxGeometry(w,h,d,2,.018),mat,x,y,z);
+    block(leather,.143,.067,.164,-.022,.056,0);
+    block(rubber,.102,.025,.146,-.028,.087,0);
+    for(let i=0;i<4;i++){
+      const z=(i-1.5)*.039;
+      rod(palm,[.025,.052,z],[.05,.004,z],.021,leather);
+      rod(palm,[.05,.004,z],[.027,-.04,z],.021,leather);
+      rod(palm,[.027,-.04,z],[-.012,-.045,z],.019,leather);
+      block(trim,.039,.015,.024,.003,.101,z);
+    }
+    const side=rear?1:-1;
+    rod(palm,[-.073,.035,side*.05],[-.047,-.024,side*.083],.027,leather);
+    rod(palm,[-.047,-.024,side*.083],[.007,-.037,side*.069],.024,leather);
+    const wrist=new THREE.Group();palm.add(wrist);
+    wrist.position.set(-.115,.031,.022);
+    wrist.rotation.z=.26;
+    for(const [x,r,w,mat] of [[0,.082,.11,sleeve],[.034,.084,.016,trim],[-.041,.086,.022,rubber]])
+      part(wrist,new THREE.CylinderGeometry(r,r,w,16),mat,x,0,0,0,0,Math.PI/2);
+    part(wrist,new RoundedBoxGeometry(.061,.026,.101,1,.009),rubber,0,.079,0);
+    for(let i=0;i<3;i++)part(wrist,new THREE.BoxGeometry(.031,.01,.012),boneLED,0,.095,(i-1)*.023);
+    batchParts(wrist);batchParts(palm);
+    return wrist;
+  }
+  const boneLED=new THREE.MeshBasicMaterial({color:'#80e5e2'});
+  g.userData.left=grip(false);
+  g.userData.hand=grip(true);
   return g;
 }
 
@@ -155,17 +204,22 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
   }
   batchParts(arm);arm.children.forEach(m=>m.castShadow=false);
   const wrist = new THREE.Vector3(), shoulder = new THREE.Vector3();
+  const leftArm=arm.clone();scene.add(leftArm);
+  function connect(mesh,hand,side) {
+    hand.localToWorld(id==='shovel' ? wrist.set(-.036,0,0) : wrist.set(0,.02,.4));
+    camera.localToWorld(shoulder.set(side*.54,-.58,.06));
+    mesh.position.copy(wrist).lerp(shoulder,.5);
+    const radius=id==='shovel'?1:hand.scale.x;
+    mesh.scale.set(radius,radius,wrist.distanceTo(shoulder));
+    mesh.lookAt(wrist);
+  }
   function placeArm() {
-    const m = models[id], hand = id === 'hand' ? m : m.userData.hand;
-    m.updateMatrixWorld(true);
-    arm.visible = id !== 'vacuum';
-    if (!arm.visible) return;
-    hand.localToWorld(wrist.set(0, .02, .4));
-    camera.localToWorld(shoulder.set(.42, -.62, .05));
-    arm.position.copy(wrist).add(shoulder).multiplyScalar(.5);
-    const length = wrist.distanceTo(shoulder);
-    arm.scale.set(hand.scale.x,hand.scale.x,length);
-    arm.lookAt(wrist);
+    const m=models[id];
+    leftArm.visible=id==='shovel';
+    arm.visible=id!=='vacuum';
+    if(!arm.visible)return;
+    if(leftArm.visible) connect(leftArm,m.userData.left,-1);
+    connect(arm,id==='hand'?m:m.userData.hand,1);
   }
   const setTool = (next, lv = 1) => {
     id = next; level = lv; act = null;
@@ -173,22 +227,23 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     if (up) {
       Object.assign(TOOLS[id], up);
       if (id === 'excavator') excavator.upgrade(up);
-      else { models[id].scale.setScalar(up.size); models[id].userData.tint.color.set(up.color); }
+      else { models[id].scale.setScalar(id==='shovel'?1:up.size);
+        if(id==='shovel') models.shovel.userData.blade.scale.x=up.size; models[id].userData.tint.color.set(up.color); }
     } sound.vacuum(false); sound.blower(false); feed = 0; excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
   setTool('hand');
 
-  const REST = { hand: [.34, -.226, -.86], shovel: [.36, -.44, -1.28], vacuum: [.55, -.62, -1.6], blower: [.34, -.34, -1.25] };
+  const REST = { hand: [.34, -.226, -.86], shovel: [-.63, -.19, -1.7], vacuum: [.55, -.62, -1.6], blower: [.34, -.34, -1.25] };
   const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
-  function restPose() {
+  function restPose(local=false) {
     const p = new THREE.Vector3(...REST[id]);
-    if (id === 'shovel') p.multiplyScalar(1 + (level - 1) * .06); // pá maior fica um pouco mais afastada
+
     p.x *= Math.min(1, .35 + camera.aspect * .65); // tela em pé: ferramenta mais ao centro
     if(!sound.gentle) p.y += Math.sin(idle * 1.8) * .006;
-    camera.localToWorld(p);
-    q.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(e.set(id === 'hand' ? .26 : id === 'vacuum' ? .5 : .1, .12, 0)));
+    if(!local) camera.localToWorld(p);
+    q.setFromEuler(e.set(id === 'hand' ? .26 : id === 'vacuum' ? .5 : id==='shovel' ? .212 : .1, id==='shovel' ? .94 : .12, 0));
+    if(!local) q.premultiply(camera.quaternion);
     return { p, q: q.clone() };
   }
-  const pose = (p, pitch, yaw, roll = 0) => ({ p, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')) });
 
   // Aspirador: age enquanto for "alimentado"; o bocal persegue o ponto mirado.
   const hose = part(scene, new THREE.BufferGeometry(), std('#2a2f34', .7, .3), 0, 0, 0);
@@ -275,29 +330,42 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     if (act) return false;
     const yaw = camera.rotation.y;
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const r = TOOLS[id].radius;
-    const at = (f, s, y) => target.clone().addScaledVector(fwd, f).addScaledVector(right, s).add(new THREE.Vector3(0, y, 0));
-    // Instantes (0 a 1) e poses: aproximar, cravar, arrastar, erguer, jogar.
-    act = { t: 0, target, yaw, removed: 0, fwd, right, flags: {}, keys: [
-      [0, restPose()],
-      [.22, pose(at(-r * .1, 0, .38), -.55, yaw)],
-      [.34, pose(at(r * .2, 0, -.14), -.75, yaw)],
-      [.52, pose(at(-r * .45, 0, -.08), -.12, yaw)],
-      [.66, pose(at(-r * .55, .05, .5), .14, yaw)],
-      [.78, pose(at(-r * .15, r * .95, .7), .2, yaw - .65, -1.15)],
-      [1, null],
-    ] };
+    // As poses intermediárias são relativas à câmera. O contato real continua na mira.
+    const view=(x,y,z,pitch,turn,roll)=>({
+      p:new THREE.Vector3(x,y,z),
+      q:new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch,turn,roll,'YXZ'))
+    });
+    const keys=id==='hand' ? [
+      [0,restPose(true)],
+      [.16,view(.13,-.094,-.97,-.24,.19,.76)],
+      [.3,view(0,-.016,-1.09,-.39,.18,1.74)],
+      [.46,view(-.055,-.095,-.96,.1,.44,2.73)],
+      [.64,view(.056,-.082,-.76,.27,.38,2.95)],
+      [.76,view(.32,.016,-.84,.16,.26,1.85)],
+      [.86,view(.48,-.034,-.93,.06,.08,.65)],
+      [1,null]
+    ] : [
+      [0,restPose(true)],
+      [.17,view(-.28,.135,-1.89,.23,.6,-.08)],
+      [.32,view(0,-.04,-2.02,.105,.39,.04)],
+      [.5,view(-.085,-.17,-1.87,.23,.49,.03)],
+      [.65,view(-.27,.068,-1.66,.32,.68,.13)],
+      [.79,view(-.87,.21,-1.57,.29,1.03,1.31)],
+      [.9,view(-.94,-.071,-1.64,.16,1.13,.63)],
+      [1,null]
+    ];
+    act={t:0,target,yaw,removed:0,fwd,right,flags:{},keys};
     return true;
   }
 
   // Curva suave (Catmull-Rom) passando pelas poses, para não haver paradas secas.
   function sample(keys, t) {
     let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
-    const get = n => { const k = keys[Math.min(keys.length - 1, Math.max(0, n))]; return k[1] || restPose(); };
+    const get = n => { const k = keys[Math.min(keys.length - 1, Math.max(0, n))]; return k[1] || restPose(true); };
     const a = get(i), b = get(i + 1), p0 = get(i - 1).p, p3 = get(i + 2).p;
     const u = clamp01((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]));
     const cr = c => .5 * (2 * a.p[c] + (b.p[c] - p0[c]) * u + (2 * p0[c] - 5 * a.p[c] + 4 * b.p[c] - p3[c]) * u * u + (3 * a.p[c] - p0[c] - 3 * b.p[c] + p3[c]) * u * u * u);
-    return { p: new THREE.Vector3(cr('x'), cr('y'), cr('z')), q: a.q.clone().slerp(b.q, ease(u)) };
+    return { p: camera.localToWorld(new THREE.Vector3(cr('x'), cr('y'), cr('z'))), q: a.q.clone().slerp(b.q, ease(u)).premultiply(camera.quaternion) };
   }
 
   // Durante a desmontagem a ferramenta de escavar fica guardada.
@@ -306,22 +374,24 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
     if (on === stowed) return;
     stowed = on; feed = 0; act = null; sound.vacuum(false); sound.blower(false);
     for (const k in models) models[k].visible = !on && k === id;
-    if (on) arm.visible = hose.visible = false;
+    if (on) leftArm.visible = arm.visible = hose.visible = false;
   }
   function update(dt) {
     idle += dt;
     excavator.update(dt);
     if (stowed) return;
-    if (id === 'excavator') { arm.visible = hose.visible = false; return; }
+    if (id === 'excavator') { leftArm.visible = arm.visible = hose.visible = false; return; }
     if (id === 'vacuum') { updateVacuum(dt); placeArm(); placeHose(); return; }
     hose.visible = false;
     if (id === 'blower') { updateBlower(dt); placeArm(); return; }
-    const m = models[id], load = loads[id], size = id === 'hand' ? .085 : .15;
+    const m = models[id], load = loads[id], size = id === 'hand' ? .077 : .142;
     let fill = 0;
+    if(id==='hand') m.userData.curl(0);
     if (!act) { const r = restPose(); m.position.copy(r.p); m.quaternion.copy(r.q); }
     else {
       const T = TOOLS[id];
       const before = act.t; act.t = Math.min(1, act.t + dt / T.time); const t = act.t;
+      if(id==='hand') m.userData.curl(ease(clamp01((t-.28)/.23))*(1-ease(clamp01((t-.65)/.16))));
       const s = sample(act.keys, t); m.position.copy(s.p); m.quaternion.copy(s.q);
       if (!act.flags.hit && t >= .27) {
         act.flags.hit = true; if(id==='shovel') sound.click(); particles.dust(act.target, T.radius); sound.sand(.25, 900, .22); kick(id === 'hand' ? .5 : 1);
@@ -333,17 +403,17 @@ export function createRig(scene, camera, { terrain, robot, particles, sound, onR
         act.removed = k;
         const c = act.target.clone().addScaledVector(act.fwd, T.radius * (.25 - .5 * k));
         onRemoved(terrain.dig(c.x, c.z, T.radius, T.depth * step));
-        particles.emit(m.position, act.fwd.clone().multiplyScalar(-.3).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
+        particles.emit(c, act.fwd.clone().multiplyScalar(-.3).setY(.6), .9, Math.ceil(step * (id === 'hand' ? 30 : 60)));
       }
       if (!act.flags.lift && t >= .4) { act.flags.lift = true; sound.sand(.45, 1700, .14); }
       fill = t < .68 ? k : 1 - clamp01((t - .68) / .12);
-      if (t > .53 && t < .68) particles.emit(m.position, new THREE.Vector3(0, -.2, 0), .35, 2);
-      if (t > .68 && before < .8) particles.emit(load.getWorldPosition(new THREE.Vector3()), act.right.clone().multiplyScalar(2.3).setY(1.3), .7, id === 'hand' ? 5 : 11);
+      const side=id==='hand'?1:-1;
+      if (t > .53 && t < .68) particles.emit(load.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, -.2, 0), .15, 1);
+      if (t > .68 && before < .8) particles.emit(load.getWorldPosition(new THREE.Vector3()), act.right.clone().multiplyScalar(side*2.1).setY(.84), .45, Math.ceil(dt*(id==='hand'?95:240)));
       if (!act.flags.toss && t >= .7) { act.flags.toss = true; sound.sand(.4, 2600, .09); }
       if (t >= 1) { act = null; onDone(); }
     }
-    // Compensa a perspectiva da luva durante o alcance e mantém o punho junto à manga.
-    if(id==='hand') m.scale.setScalar(TOOLS.hand.size * (1 + (act ? .7*Math.sin(act.t*Math.PI)**2 : 0)));
+    if(id==='hand') load.position.set(0,-.078,.16);
     placeArm();
     load.visible = fill > .02;
     load.scale.set(size * fill, size * .55 * fill, size * fill);

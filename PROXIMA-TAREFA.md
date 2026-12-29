@@ -49,3 +49,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 ## Horizonte · 0.13.0
 - Refinamento audiovisual na branch `feature/horizonte-0.13.0`, aguardando aprovação. Consulte [o relatório](RELATORIO-0.13.0-horizonte.md).
 - Próximo teste em Android físico, com e sem fones, em diferentes horas do ciclo e com bots. Conferir fluidez e se a música e os motores cansam depois de uma sessão longa. A economia continua igual à de 0.12.0.
+
+## Horizonte · 0.13.1
+- Na branch `feature/horizonte-0.13.0` do PR #3, testar no celular a pegada da pá em movimento e o fechamento dos dedos ao juntar areia. Aguardar aprovação para mesclar.
