@@ -1,11 +1,13 @@
 // Ferramentas e a animação contínua de cada escavada.
 import * as THREE from 'three';
+import { createExcavator } from './excavator.js';
 
 export const TOOLS = {
   hand: { name: 'Mão', radius: .6, depth: .3, time: .85, reach: 4, hold: false },
   shovel: { name: 'Pá', radius: 1.05, depth: .5, time: 1.05, reach: 4.5, hold: true },
   bigShovel: { name: 'Pá grande', radius: 1.55, depth: .65, time: 1.3, reach: 5, hold: true },
   vacuum: { name: 'Aspirador', radius: 1.2, rate: 1.1, reach: 6, hold: true },
+  excavator: { name: 'Escavadeira', reach: 8, hold: true },
 };
 
 const std = (color, roughness = .7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -52,7 +54,8 @@ function nozzle() {
 const ease = t => t * t * (3 - 2 * t);
 const clamp01 = t => Math.min(1, Math.max(0, t));
 
-export function createRig(scene, camera, { terrain, particles, sound, onRemoved, onDone, kick }) {
+export function createRig(scene, camera, { terrain, robot, particles, sound, onRemoved, onDone, kick }) {
+  const excavator = createExcavator(scene, camera, { terrain, robot, particles, sound, onRemoved, onDone, kick });
   const models = { hand: glove(), shovel: shovel(), bigShovel: shovel(), vacuum: nozzle() };
   models.bigShovel.scale.setScalar(1.4);
   models.vacuum.scale.setScalar(.8);
@@ -82,7 +85,7 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
     arm.scale.z = wrist.distanceTo(shoulder);
     arm.lookAt(wrist);
   }
-  const setTool = next => { id = next; act = null; sound.vacuum(false); for (const k in models) models[k].visible = k === id; };
+  const setTool = next => { id = next; act = null; sound.vacuum(false); excavator.setActive(id === 'excavator'); for (const k in models) models[k].visible = k === id; };
   setTool('hand');
 
   const REST = { hand: [.3, -.29, -.86], shovel: [.36, -.44, -1.28], bigShovel: [.45, -.55, -1.6], vacuum: [.55, -.62, -1.6] };
@@ -132,6 +135,7 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
   }
 
   function start(target) {
+    if (id === 'excavator') return excavator.start(target);
     if (id === 'vacuum') { aim.copy(target); feed = Math.max(feed, .25); act ||= { vacuum: true }; return true; }
     if (act) return false;
     const yaw = camera.rotation.y;
@@ -163,6 +167,8 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
 
   function update(dt) {
     idle += dt;
+    excavator.update(dt);
+    if (id === 'excavator') { arm.visible = hose.visible = false; return; }
     if (id === 'vacuum') { updateVacuum(dt); placeArm(); placeHose(); return; }
     hose.visible = false;
     const m = models[id], load = loads[id], size = id === 'hand' ? .085 : .15;
@@ -195,5 +201,5 @@ export function createRig(scene, camera, { terrain, particles, sound, onRemoved,
     load.visible = fill > .02;
     load.scale.set(size * fill, size * .55 * fill, size * fill);
   }
-  return { start, update, setTool, get tool() { return id; }, get busy() { return !!act && !act.vacuum; } };
+  return { start, update, setTool, get tool() { return id; }, get busy() { return excavator.busy || (!!act && !act.vacuum); }, excavator };
 }

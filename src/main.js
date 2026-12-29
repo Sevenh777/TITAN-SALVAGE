@@ -6,9 +6,9 @@ import { createRig, TOOLS } from './tools.js';
 import { createSky } from './sky.js';
 import { createBots, MAX_BOTS } from './bots.js';
 
-const VERSION = '0.3.2', KEY = 'titan-salvage:p01';
+const VERSION = '0.4.0', KEY = 'titan-salvage:p01';
 // Escada de ferramentas (preços provisórios).
-const LADDER = ['hand', 'shovel', 'bigShovel', 'vacuum'], PRICES = [0, 30, 120, 350];
+const LADDER = ['hand', 'shovel', 'bigShovel', 'vacuum', 'excavator'], PRICES = [0, 30, 120, 350, 900];
 const botPrice = n => Math.round(500 * 1.6 ** n);
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -39,7 +39,7 @@ const state = { credits: 0, level: 0, bots: 0 };
 let kickAmount = 0, revealed = 0;
 
 const rig = createRig(scene, camera, {
-  terrain, particles, sound,
+  terrain, robot, particles, sound,
   kick: a => kickAmount = a,
   onRemoved: v => { state.credits += v * 10; hud(); },
   onDone: () => { revealed = robot.revealed(terrain.heightAt); hud(); save(); },
@@ -55,7 +55,7 @@ function hud() {
   const next = state.level + 1, more = next < LADDER.length;
   $('buy').hidden = !more;
   if (more) { $('buy').disabled = state.credits < PRICES[next]; $('buy').textContent = `Comprar ${TOOLS[LADDER[next]].name.toLowerCase()} · ${PRICES[next]}`; }
-  $('bot').hidden = state.level < LADDER.length - 1;
+  $('bot').hidden = state.level < LADDER.indexOf('vacuum');
   $('bot').disabled = state.bots >= MAX_BOTS || state.credits < botPrice(state.bots);
   $('bot').textContent = state.bots >= MAX_BOTS ? `Robôs: ${state.bots} (máximo)` : `Robô aspirador (${state.bots}) · ${botPrice(state.bots)}`;
 }
@@ -142,7 +142,7 @@ $('buy').addEventListener('click', () => {
   const next = state.level + 1;
   if (next >= LADDER.length || state.credits < PRICES[next] || rig.busy) return;
   state.credits -= PRICES[next]; state.level = next; rig.setTool(LADDER[next]); hud(); save();
-  hint(LADDER[next] === 'vacuum' ? 'Segure para aspirar' : 'Segure para cavar sem parar');
+  hint({ vacuum: 'Segure para aspirar', excavator: 'Mire e toque: a escavadeira cava' }[LADDER[next]] || 'Segure para cavar sem parar');
 });
 $('bot').addEventListener('click', () => {
   if (state.bots >= MAX_BOTS || state.credits < botPrice(state.bots)) return;
