@@ -16,7 +16,7 @@ function grainTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d'); const d = g.createImageData(256, 256);
   for (let i = 0; i < d.data.length; i += 4) {
-    const v = 215 + Math.random() * 40;
+    const v = 225 + Math.random() * 30;
     d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
   }
   g.putImageData(d, 0, 0);
@@ -34,7 +34,7 @@ export function createTerrain(scene) {
   const uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 22);
 
-  const dry = new THREE.Color('#e3b271'), damp = new THREE.Color('#9a6436'), tmp = new THREE.Color();
+  const dry = new THREE.Color('#edaf78'), damp = new THREE.Color('#ae5942'), tmp = new THREE.Color();
   const map = grainTexture();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 });
   // Onde o vento bate, a própria superfície ondula e escorre para a frente.
@@ -56,6 +56,13 @@ export function createTerrain(scene) {
       vec3 sw = sandWind(position.xz);
       transformed.y += sw.z * .045 * sin(sw.x * 15. - uTime * 17. + sandNoise(position.xz * 3.) * 6.);`);
     shader.fragmentShader = head + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      // Marcas do vento em escala real, atenuadas à distância.
+      float drift = vSand.y + .27*vSand.x + .18*sin(vSand.x*1.8+vSand.y*.7) + .37*sin(vSand.x*.61-vSand.y*.34);
+      float ridge = sin(drift*24.+1.7*sin(drift*3.4));
+      float veil = .5+.5*sin(vSand.x*1.9+vSand.y*1.2);
+      float detail = 1.-smoothstep(.035,.18,fwidth(drift));
+      diffuseColor.rgb *= 1.+(.055*ridge-.06*max(0.,-ridge)*max(0.,-ridge))*detail*(.32+.68*veil);
+      diffuseColor.rgb *= 1.+.044*sin(4.5*drift)+.03*sin(1.35*drift);
       vec3 fw = sandWind(vSand);
       if (fw.z > 0.) {
         float streaks = sandNoise(vec2(fw.y * 9., fw.x * 2.5 - uTime * 11.)) - .5;
@@ -112,7 +119,9 @@ export function createTerrain(scene) {
     dirty = true;
   }
   function reset() {
+    clearSlide();
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) h[j * V + i] = baseHeight(xOf(i), xOf(j));
+    original.set(h);
     refreshAll();
   }
 
@@ -122,12 +131,28 @@ export function createTerrain(scene) {
     return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + V] * (1 - a) + h[k + V + 1] * a) * b;
   }
 
-  // Áreas onde a areia ainda pode escorregar.
-  let slide = null;
-  function touch(x, z, r) {
-    const c = v => Math.min(N - 1, Math.max(1, Math.round((v + HALF) / CELL)));
-    const b = [c(x - r), c(x + r), c(z - r), c(z + r)];
-    slide = slide ? { b: [Math.min(slide.b[0], b[0]), Math.max(slide.b[1], b[1]), Math.min(slide.b[2], b[2]), Math.max(slide.b[3], b[3])], n: 40 } : { b, n: 40 };
+  // Fila local. Uma pá e robôs em cantos opostos não ativam o mapa inteiro.
+  const original = new Float32Array(h.length), delta = new Float32Array(h.length);
+  const queued = new Uint8Array(h.length), changed = new Uint8Array(h.length);
+  const active = [], moved = [];
+  const edges = [1, V, V+1, V-1];
+  // Cada corte solta seu entorno por até 2,6 s. Uma nova ação distante
+  // não prolonga um deslizamento antigo.
+  const looseUntil = new Uint32Array(h.length);
+  let elapsed = 0, tick = 0;
+  function clearSlide() {
+    active.length = 0; queued.fill(0); looseUntil.fill(0); elapsed = tick = 0;
+  }
+  function wake(k) {
+    if (!queued[k]) { active.push(k); queued[k] = 1; }
+  }
+  function wakeAround(k) {
+    wake(k);
+    for (const step of edges) wake(k-step);
+  }
+  function move(k, amount) {
+    if (!changed[k]) { moved.push(k); changed[k] = 1; }
+    delta[k] += amount;
   }
 
   function dig(x, z, r, depth) {
@@ -138,34 +163,69 @@ export function createTerrain(scene) {
         const dx = xOf(i) - x, dz = xOf(j) - z, q = (dx * dx + dz * dz) / (r * r);
         if (q >= 1) continue;
         const k = j * V + i, nh = Math.max(FLOOR, h[k] - depth * (1 - q) * (1 + .25 * noise(xOf(i) * 7, xOf(j) * 7)));
-        if (nh < h[k]) { vol += (h[k] - nh) * CELL * CELL; h[k] = nh; paint(k, xOf(i), xOf(j)); }
+        if (nh < h[k]) {
+          looseUntil[k] = tick+78;
+          wakeAround(k);
+          vol += (h[k] - nh) * CELL * CELL;
+          h[k] = nh; paint(k, xOf(i), xOf(j));
+        }
       }
-    touch(x, z, r * 2.2); dirty = true;
+    if (vol > 0) dirty = true;
     return vol;
   }
 
-  const MAX_STEP = CELL * .95;
-  function relax() {
-    const [i0, i1, j0, j1] = slide.b;
-    let moved = false;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const k = j * V + i;
-      for (const n of [k + 1, k + V]) {
-        const d = h[k] - h[n];
-        if (Math.abs(d) <= MAX_STEP) continue;
-        const m = (Math.abs(d) - MAX_STEP) * .25 * Math.sign(d);
-        const ni = n % V, nj = (n / V) | 0;
-        if (ni < 1 || ni >= N || nj < 1 || nj >= N) continue; // borda fixa
-        h[k] -= m; h[n] += m; paint(k, xOf(i), xOf(j)); paint(n, xOf(ni), xOf(nj)); moved = true;
+  // Transporte em oito direções. Cada par é visitado uma vez por passo.
+  // Calcula tudo antes de aplicar para evitar que a areia corra mais num eixo.
+  function relax(onSlide) {
+    tick++;
+    let stream = 0, emitted = 0;
+    for (const k of active) {
+      queued[k] = 0;
+      const i = k % V;
+      if (k < V || k >= N*V || !i || i === N) continue;
+      for (const step of edges) {
+        const n = k + step;
+        if (n >= N*V || n%V === 0 || n%V === N) continue;
+        const deadline = Math.max(looseUntil[k],looseUntil[n]);
+        if (deadline<=tick) continue;
+        const d = h[k]-h[n], dir = d>0 ? 1 : -1;
+        const distance = step===1 || step===V ? CELL : CELL*Math.SQRT2;
+        // Preserva taludes naturais já estáveis. A areia solta repousa a ~34 graus.
+        const limit = Math.max(distance*.68, (original[k]-original[n])*dir+.018);
+        const excess = Math.abs(d)-limit;
+        if (excess < .006) continue;
+        const mobility = Math.min(1,(deadline-tick)/36);
+        const amount = mobility*Math.min(.038, excess*(step===1 || step===V ? .108 : .068));
+        looseUntil[k]=looseUntil[n]=deadline;
+        move(k,-dir*amount); move(n,dir*amount);
+        stream += amount;
+        if (onSlide && emitted<42 && Math.random()<amount*27) {
+          const from=dir>0?k:n, to=dir>0?n:k;
+          onSlide(xOf(from%V),xOf(Math.floor(from/V)),(to%V-from%V)*CELL,
+            (Math.floor(to/V)-Math.floor(from/V))*CELL,amount);
+          emitted++;
+        }
       }
     }
-    dirty = true;
-    if (!moved || --slide.n <= 0) slide = null;
+    active.length = 0;
+    for (const k of moved) {
+      h[k]+=delta[k]; delta[k]=0; changed[k]=0;
+      paint(k,xOf(k%V),xOf(Math.floor(k/V)));
+      wakeAround(k);
+    }
+    if (moved.length) dirty=true;
+    moved.length=0;
+    return stream*CELL*CELL;
   }
 
-  function update() {
-    if (slide) relax();
-    if (!dirty) return;
+  function update(dt=1/60, onSlide) {
+    elapsed = active.length ? elapsed+Math.min(dt,.1) : 0;
+    let volume = 0;
+    while (elapsed >= 1/30) {
+      elapsed -= 1/30;
+      if (active.length) volume += relax(onSlide);
+    }
+    if (!dirty) return 0;
     const nor = geo.attributes.normal, [i0, i1, j0, j1] = box;
     for (let j = Math.max(0, j0 - 1); j <= Math.min(N, j1 + 1); j++)
       for (let i = Math.max(0, i0 - 1); i <= Math.min(N, i1 + 1); i++) {
@@ -175,6 +235,7 @@ export function createTerrain(scene) {
         nor.setXYZ(k, nx / l, 2 * CELL / l, nz / l);
       }
     pos.needsUpdate = col.needsUpdate = nor.needsUpdate = true; clean(); dirty = false;
+    return volume;
   }
 
   // Interseção raio x campo de alturas.
@@ -204,17 +265,21 @@ export function createTerrain(scene) {
     for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
     const a = new Int16Array(u.buffer);
     if (a.length !== h.length) return;
-    a.forEach((v, i) => h[i] = v / 1000); refreshAll();
+    clearSlide();
+    // A superfície gravada já inclui a areia transferida até aquele instante.
+    a.forEach((v,i) => h[i]=v/1000);
+    refreshAll();
   }
 
   reset();
   // Só para o link de teste: tira a areia de cima do robô inteiro.
   function expose() {
+    clearSlide();
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const x = xOf(i), z = xOf(j), t = Math.min(1, Math.max(0, (HALF - Math.max(Math.abs(x), Math.abs(z)) - 3) / 3.5));
       h[j * V + i] = baseHeight(x, z) * (1 - t) - 3.55 * t;
     }
     refreshAll();
   }
-  return { expose, blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load };
+  return { get settling() { return active.length>0; }, expose, blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load };
 }

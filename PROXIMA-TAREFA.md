@@ -45,3 +45,25 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 - 0.12.0 integrada à main (aprovada pelo dono): os três atos jogáveis.
 - Próximo: refinamento geral (som e visual das ferramentas, cidade, animações) e ajuste de ritmo/preços jogando de verdade.
+
+## Horizonte · 0.13.0
+- Refinamento audiovisual na branch `feature/horizonte-0.13.0`, aguardando aprovação. Consulte [o relatório](RELATORIO-0.13.0-horizonte.md).
+- Próximo teste em Android físico, com e sem fones, em diferentes horas do ciclo e com bots. Conferir fluidez e se a música e os motores cansam depois de uma sessão longa. A economia continua igual à de 0.12.0.
+
+## Horizonte · 0.13.1
+- Na branch `feature/horizonte-0.13.0` do PR #3, testar no celular a pegada da pá em movimento e o fechamento dos dedos ao juntar areia. Aguardar aprovação para mesclar.
+
+## Oficina · 0.14.0
+- Branch `feature/horizonte-0.13.0`, PR #3. Conferir a aproximação da duna, a leitura das placas e o toque nos produtos em Android físico, de dia e à noite. Mescla pendente de aprovação.
+
+## Oficina · 0.14.1
+- O movimento indicado como invertido era o da mão. Conferir no celular o giro do pulso com o polegar para cima. A pá voltou ao ciclo de 0.13.1.
+
+## Controle e rendimento · 0.14.2
+- PR #3, branch `feature/horizonte-0.13.0`. Conferir no Android o toque curto, a soltura com o analógico ativo e a troca de aplicativo. Avaliar a duração da progressão com os novos rendimentos antes de mesclar.
+
+## Areia e sons · 0.15.0
+- PR #3, branch `feature/horizonte-0.13.0`. Conferir no Android o movimento da duna ao cavar repetidamente, a suavidade das quedas e a variação do som da mão e da pá com fones. Aguardar aprovação para mesclar.
+
+## Compras na oficina e paisagem · 0.16.0
+- Branch `feature/horizonte-0.13.0`, PR #3. Conferir no celular a compra direta na vitrine, com a rotação automática ligada e desligada. Aguardar aprovação para mesclar.

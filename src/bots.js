@@ -4,7 +4,7 @@ import { FLOOR } from './terrain.js';
 
 export const MAX_BOTS = 5;
 
-function model() {
+export function botModel() {
   const g = new THREE.Group();
   const std = (color, m = .6) => new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: m });
   const add = (geo, mat, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = true; g.add(o); return o; };
@@ -13,6 +13,12 @@ function model() {
   add(new THREE.BoxGeometry(.2, .06, .04), new THREE.MeshStandardMaterial({ color: '#0a2a30', emissive: '#4ff0ff', emissiveIntensity: 2 }), 0, .42, -.2);
   for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.15, .15, .1, 16), std('#22272b'), s * .37, .15, 0, Math.PI / 2);
   add(new THREE.CylinderGeometry(.07, .12, .24, 12), std('#22272b'), 0, .16, -.42).rotation.x = .7;
+  const band=std('#234552'),ring=std('#e7ce9c');
+  add(new THREE.CylinderGeometry(.381,.395,.042,24),band,0,.19,0);
+  add(new THREE.CylinderGeometry(.254,.25,.044,20),ring,0,.355,0);
+  for (const side of [-1,1]) add(new THREE.CylinderGeometry(.084,.084,.025,12),ring,side*.422,.15,0,Math.PI/2);
+  add(new THREE.CylinderGeometry(.012,.012,.26,6),band,.18,.53,.08);
+  add(new THREE.SphereGeometry(.033,8,6),new THREE.MeshBasicMaterial({color:'#ffd687'}),.18,.67,.08);
   return g;
 }
 
@@ -33,7 +39,7 @@ export function createBots(scene, { terrain, robot, particles, onRemoved }) {
   }
   function add() {
     if (bots.length >= MAX_BOTS) return;
-    const g = model(), x = -4 + bots.length * 2;
+    const g = botModel(), x = -4 + bots.length * 2;
     g.position.set(x, terrain.heightAt(x, 14), 14); scene.add(g);
     bots.push({ g, target: null, work: 0, tick: 0, mouth: new THREE.Vector3() });
   }

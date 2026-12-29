@@ -1,6 +1,6 @@
 # TITAN: Salvage — o que é o jogo
 
-Versão descrita: 0.12.0. O nome é provisório. **O final está no último item (spoiler).**
+Versão descrita: 0.16.0. O nome é provisório. **O final está no último item (spoiler).**
 
 ## Em uma frase
 Jogo 3D relaxante, em primeira pessoa, em que você desenterra um robô gigante no deserto e o desmonta peça por peça, evoluindo as ferramentas no caminho.
@@ -10,7 +10,7 @@ Este é o critério principal. Cada ação tem que dar gosto de repetir. Na dúv
 
 | Momento | O que o jogador tem que sentir |
 | --- | --- |
-| Cavar | a areia sai de verdade, se move e revela o metal aos poucos |
+| Cavar | a areia escorre pelas encostas, assenta e revela o metal aos poucos. A raspagem e a queda variam a cada gesto |
 | Melhorar a ferramenta | a diferença aparece na hora, no tamanho e no ritmo |
 | Desparafusar, furar, serrar | encaixe, resistência e o "soltou!", com som próprio de cada ferramenta |
 | Retirar uma peça | alívio e progresso visível no depósito |
@@ -23,11 +23,11 @@ Essa é a meta. Som e visual ainda precisam de refinamento para chegar lá.
 ## A ideia
 Começar quase sem nada diante de uma tarefa enorme e ver ela ir cedendo. Sem inimigos, cronômetro ou punição. Meta de duração: 3 a 5 horas (ainda não medida com jogadores).
 
-Feito para celular em paisagem; também roda no computador.
+Abre em paisagem no celular e no computador. Se o navegador mantiver a tela em pé, o jogo gira a imagem e os controles juntos.
 
 ## Como se joga
-1. **Cave** a duna. A areia removida vira créditos.
-2. **Vá até a oficina** no deserto para comprar ferramentas melhores.
+1. **Cave** a duna. A areia removida vira créditos. Cada nível manual aumenta o rendimento por volume em 0,5 crédito, de 10 até 18,5. Os robôs autônomos continuam em 10.
+2. **Vá até a oficina** no deserto para comprar ferramentas melhores. Toque uma vez no produto exposto ou na etiqueta “Comprar” para adquirir o nível indicado. A compra é imediata e o jogo equipa a ferramenta. Se faltar saldo ou algum requisito, o toque mostra o motivo. A escavadeira fica em exposição como maquete no anexo.
 3. **Descubra o robô.** Com 98% revelado, a desmontagem é liberada.
 4. **Desmonte:** mire no ponto azul e segure. Siga a seta até a peça da vez.
 
@@ -42,7 +42,7 @@ Feito para celular em paisagem; também roda no computador.
 | Ferramenta | Níveis | Como funciona |
 | --- | --- | --- |
 | Mão | 2 | um punhado por toque |
-| Pá | 5 | segure para cavar sem parar |
+| Pá | 5 | toque para uma cavada ou mantenha pressionado para repetir. Ao soltar, conclui a cavada atual |
 | Aspirador | 4 | suga a areia |
 | Soprador | 3 | joga a areia para longe |
 | Escavadeira | 4 | mire e a concha cava |
@@ -64,7 +64,7 @@ São 232 fixações: cabeça, pescoço, mãos, braços, ombros, pés, pernas, co
 Deserto com ciclo de dia e noite (um dia dura 4 minutos). O progresso é salvo no próprio navegador; "Recomeçar" apaga.
 
 ## Estado atual
-Jogável do começo ao fim. Falta: refinar visual, animações e sons, ajustar preços e duração e testar o desempenho em celular.
+Jogável do começo ao fim. A edição Horizonte está em teste. Faltam sessões longas e validação em celular físico.
 
 ## Rodar o projeto
 HTML e JavaScript com Three.js, sem etapa de montagem. Na pasta do projeto: `python3 -m http.server` e abra `http://localhost:8000`. Precisa de internet para carregar o Three.js.
@@ -72,7 +72,9 @@ HTML e JavaScript com Three.js, sem etapa de montagem. Na pasta do projeto: `pyt
 | Arquivo | Parte do jogo |
 | --- | --- |
 | `src/main.js` | regras, compras, controles e salvamento |
-| `src/terrain.js`, `src/effects.js` | areia, partículas e sons |
+| `src/terrain.js`, `src/effects.js` | areia e partículas |
+| `src/audio.js`, `audio/horizonte.mp3` | efeitos, ambiente e música |
+| `src/hud.css`, `src/horizon.js`, `src/detail.js` | interface, paisagem e materiais |
 | `src/robot.js` | o robô |
 | `src/tools.js`, `src/excavator.js`, `src/bots.js` | escavação |
 | `src/dismantle.js` | desmontagem |

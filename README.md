@@ -1,11 +1,11 @@
 # TITAN: Salvage
 
-**Nome provisório · Projeto independente · Versão 0.12.0 · 29/12/2026**
+**Nome provisório · Projeto independente · Versão 0.16.0 · 29/12/2026**
 
 Uma experiência 3D relaxante de escavação, recuperação de sucata e evolução de ferramentas. Comece com quase nada diante de uma tarefa gigantesca e descubra, aos poucos, o que existe sob a terra.
 
 ## Estado
-Jogável do começo ao fim (0.12.0): escavação, desmontagem e ato final. Falta refinamento; ver os relatórios.
+Jogável do começo ao fim (0.16.0): escavação, desmontagem e ato final. A edição Horizonte traz som ambiente, música original, novos detalhes no cenário e nas ferramentas e controles de áudio e movimento. [Relatório de testes](RELATORIO-0.16.0-oficina.md).
 
 ## Documentação interna
 - [O que é o jogo](docs/O-JOGO.md) — como funciona, controles, ferramentas e como rodar (spoiler no fim).

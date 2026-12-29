@@ -1,3 +1,4 @@
+import { batchParts } from './detail.js';
 // Escavadeira parada ao lado do jogador: gira, estende o braço e morde a areia onde a mira apontou.
 import * as THREE from 'three';
 
@@ -38,6 +39,22 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
   add(bucket, box(1.25, .75, .1), dark, 0, -.3, -.34, .25);
   for (const s of [-1, 1]) add(bucket, box(.08, .65, .85), dark, s * .62, -.34, .08);
   for (let i = -2; i <= 2; i++) add(bucket, new THREE.ConeGeometry(.07, .28, 6), steel, i * .24, -.64, .66, Math.PI / 2);
+  const light=new THREE.MeshStandardMaterial({color:'#fff3bb',emissive:'#ffa957',emissiveIntensity:1.4});
+  add(cab,box(1,.095,1.22),dark,-.52,1.825,-.1);
+  add(cab,box(.79,.64,.05),glass,-.52,1.38,-.623,-.06);
+  for(const side of [-1,1]) {
+    add(cab,box(.19,.12,.11),light,side*.73,.54,-.87);
+    for(let i=-5;i<=5;i++) add(root,box(.56,.075,.21),dark,side*.85,.607,i*.26);
+    for(let i=-2;i<=2;i++) add(root,new THREE.CylinderGeometry(.216,.216,.06,12),steel,side*1.108,.31,i*.58,0,0,Math.PI/2);
+    for(const seg of [boom,stick]) {
+      add(seg,new THREE.CylinderGeometry(.145,.145,.08,12),steel,side*.284,0,0,0,0,Math.PI/2);
+      add(seg,box(.04,.086,2.6),dark,side*(seg===boom?.18:.14),0,-2.28);
+      add(seg,box(.045,.09,.53),light,side*(seg===boom?.18:.14),0,-1.55);
+    }
+    add(bucket,new THREE.CylinderGeometry(.155,.155,.09,12),yellow,side*.64,-.2,-.14,0,0,Math.PI/2);
+  }
+  for(let i=0;i<6;i++) add(cab,box(.04,.39,.085),dark,.955,.41,.5+i*.15);
+  for(const g of [root,cab,boom,stick,bucket]) batchParts(g);
   const load = add(bucket, new THREE.IcosahedronGeometry(.55, 2), std('#c99255', 1, 0), 0, -.35, .1);
 
   const ground = (x, z) => Math.max(terrain.heightAt(x, z), robot.topAt(x, z));
@@ -83,7 +100,8 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
     const dist = Math.hypot(dx, dz), r = Math.max(2.2, dist);
     yaw += Math.asin(Math.min(.9, .3 / r));
     const y = target.y - p.y + .5;
-    act = { t: 0, target, removed: 0, flags: {}, keys: [
+    sound.hydraulic();
+    act = { t: 0, target, removed: 0, volume: 0, flags: {}, keys: [
       [0, { ...arm }],
       // curl positivo aponta os dentes para baixo (crava ou despeja); negativo recolhe a concha e segura a areia.
       [.28, { yaw, r: r + .8, y: y + 1.6, curl: .6 }],
@@ -115,18 +133,25 @@ export function createExcavator(scene, camera, { terrain, robot, particles, soun
       const u = smooth(clamp01((t - K[i][0]) / (K[i + 1][0] - K[i][0])));
       for (const key in arm) arm[key] = K[i][1][key] + (K[i + 1][1][key] - K[i][1][key]) * u;
       if (!act.flags.hit && t >= .38) {
-        act.flags.hit = true; sound.sand(1, 320, .35); particles.dust(act.target, power.radius * 1.15); kick(1.4);
-        particles.emit(act.target, new THREE.Vector3(0, 2, 0), 3, 80);
+        act.flags.hit = true; sound.sand('excavator','cut'); particles.dust(act.target, power.radius * 1.15); kick(1.4);
+        terrain.colorAt(act.target.x,act.target.z,load.material.color);
       }
       const k = smooth(clamp01((t - .4) / .22)), step = k - act.removed;
       if (step > 0) {
         act.removed = k;
-        onRemoved(terrain.dig(act.target.x, act.target.z, power.radius, power.depth * step));
-        particles.emit(act.target, new THREE.Vector3(0, 1.2, 0), 2, Math.ceil(step * 90));
+        const v = terrain.dig(act.target.x, act.target.z, power.radius, power.depth * step);
+        onRemoved(v); act.volume += v;
+        if (v>0) particles.scrape(act.target,power.radius,step,new THREE.Vector3(),720);
       }
-      fill = t < .84 ? k : 1 - clamp01((t - .84) / .09);
-      if (t > .84 && before < .95) particles.emit(load.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, -.5, 0), 1.2, 14);
-      if (!act.flags.dump && t >= .84) { act.flags.dump = true; sound.sand(.8, 900, .2); }
+      const amount = Math.min(1,act.volume/(Math.PI*.5*power.radius**2*power.depth));
+      fill = Math.cbrt(amount*(1-clamp01((t-.84)/.11)));
+      if (amount>0 && t > .84 && before < .95) {
+        pose();
+        const lip=load.getWorldPosition(new THREE.Vector3());
+        particles.pour(act.lip||lip,lip,new THREE.Vector3(0,-1,0),.82,Math.round(1640*amount*(Math.min(.95,t)-Math.max(.84,before))/.11));
+        act.lip=lip;
+      }
+      if (amount>0 && !act.flags.dump && t >= .84) { act.flags.dump = true; sound.sand('excavator','spill',1.22); }
       if (t >= 1) { act = null; onDone(); }
     }
     pose();

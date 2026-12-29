@@ -1,3 +1,4 @@
+import { batchParts } from './detail.js';
 // Desmontagem da cabeça: mirar num ponto, segurar e soltar fixação por fixação.
 import * as THREE from 'three';
 import { WORKSHOP } from './workshop.js';
@@ -35,14 +36,18 @@ const KIND = [
 const PAY = [90, 140, 220, 330, 520]; // por fixação
 
 // Escolhe pontos bem espalhados na face de cima da peça, onde dá para mirar.
-function spots(piece, standing, count, used) {
+function surfaces(piece, standing) {
   const box = new THREE.Box3().setFromObject(piece), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), found = [];
   for (let i = 0; i < 26; i++) for (let j = 0; j < 26; j++) {
     ray.set(new THREE.Vector3(box.min.x + (box.max.x - box.min.x) * (i + .5) / 26, 8, box.min.z + (box.max.z - box.min.z) * (j + .5) / 26), down);
     const hit = ray.intersectObjects(standing, true)[0];
     if (hit && hit.object.parent === piece && hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y > .8) found.push(hit.point);
   }
-  const top = Math.max(...found.map(p => p.y)), high = found.filter(p => p.y > top - 1.3), picked = [];
+  const top = Math.max(...found.map(p => p.y));
+  return found.filter(p => p.y > top - 1.3);
+}
+function spots(candidates, count, used) {
+  const top = Math.max(...candidates.map(p => p.y)), high = candidates.slice(), picked = [];
   while (picked.length < count && high.length) {
     let best = null, score = -Infinity;
     for (const p of high) {
@@ -74,9 +79,9 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
   });
   const standing = robot.parts.filter(p => !HEAD.some(s => s.piece === p.name));
   for (const [name, label, kits, n] of BODY) {
-    const piece = byName(name), used = [];
+    const piece = byName(name), used = [], candidates = surfaces(piece,standing);
     for (const k of kits) {
-      const at = spots(piece, standing, n, used); used.push(...at);
+      const at = spots(candidates, n, used); used.push(...at);
       STAGES.push({ piece: name, label, kit: k, ...KIND[k], reward: at.length * PAY[k], spots: at.map(v => ({ at: v, turn: new THREE.Quaternion() })) });
     }
     standing.splice(standing.indexOf(piece), 1);
@@ -110,6 +115,9 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     const h = new THREE.Group(); h.position.set(x, y, z); g.add(h);
     for (let i = 0; i < 4; i++) add(h, new THREE.CapsuleGeometry(.022, .08, 4, 8), leather, -.05, -.05 + i * .035, 0, 0, 0, 1.35);
     add(h, new THREE.SphereGeometry(.07, 14, 10), leather, .03, 0, .02);
+    add(h,cyl(.074,.074),dark,.055,-.032,.103,1.1,.2);
+    add(h,cyl(.076,.019),yellow,.06,-.048,.135,1.1,.2);
+    for(let i=0;i<4;i++) add(h,box(.041,.025,.03),dark,-.074,-.05+i*.035,.017);
     add(h, new THREE.CapsuleGeometry(.06, .3, 4, 8), std('#35545f', .8, 0), .08, -.08, .2, 1.1, .2, 0);
   }
   function pistol(body, len, bit) {
@@ -121,6 +129,10 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     add(g, cyl(.092, .05), dark, 0, 0, .3, Math.PI / 2);
     add(g, box(.08, .24, .1), dark, 0, -.17, .22 + len, .25);
     add(g, box(.14, .08, .17), body, 0, -.3, .25 + len);
+    for (let i=0;i<4;i++) add(g,cyl(.087,.012),dark,0,0,.34+.026*i,Math.PI/2);
+    add(g,cyl(.079,.027),chrome,0,0,.275+len,Math.PI/2);
+    add(g,box(.038,.015,.082),mark,0,.086,.18+len);
+    add(g,box(.13,.03,.16),dark,0,-.35,.25+len);
     hand(g, 0, -.16, .22 + len);
     return { g, spin };
   }
@@ -128,6 +140,12 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin);
     add(spin, cyl(.016, .34), chrome, 0, 0, .17, Math.PI / 2);
     add(spin, cyl(.055, .24, 8), red, 0, 0, .46, Math.PI / 2); add(spin, cyl(.062, .05, 8), dark, 0, 0, .36, Math.PI / 2);
+    add(spin,cyl(.056,.038,12),dark,0,0,.59,Math.PI/2);
+    for (let i=0;i<8;i++) {
+      const a=i*Math.PI/4;
+      add(spin,cyl(.008,.17,6),dark,Math.sin(a)*.05,Math.cos(a)*.05,.48,Math.PI/2);
+    }
+    add(spin,cyl(.021,.046,12),yellow,0,0,.312,Math.PI/2);
     hand(g, 0, 0, .47);
     return { g, spin };
   }
@@ -137,6 +155,9 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     for (let i = 0; i < 11; i++) add(spin, cyl(0, .03, 4, .018), chrome, 0, -.045, .01 + i * .038, Math.PI);
     add(g, box(.14, .18, .34), yellow, 0, .03, .58); add(g, box(.1, .1, .1), dark, 0, .02, .39);
     add(g, box(.07, .2, .09), dark, 0, -.1, .72, -.3);
+    for(let i=0;i<5;i++) add(g,box(.147,.077,.014),dark,0,.047,.535+.033*i,.18);
+    add(g,box(.17,.22,.024),dark,0,.028,.425);
+    add(g,box(.1,.025,.23),dark,0,.13,.6);
     hand(g, 0, -.1, .72);
     return { g, spin };
   }
@@ -145,11 +166,13 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     add(spin, cyl(0, .12, 10, .03), flame, 0, 0, .04, -Math.PI / 2);
     add(g, cyl(.035, .16), chrome, 0, 0, .18, Math.PI / 2); add(g, cyl(.06, .34), dark, 0, 0, .42, Math.PI / 2);
     add(g, cyl(.075, .08), yellow, 0, 0, .3, Math.PI / 2); add(g, cyl(.02, .5, 8), cableMat, 0, -.14, .7, 1.1);
+    for(let i=0;i<6;i++) add(g,cyl(.045,.012),i===2?flame:dark,0,0,.13+.021*i,Math.PI/2);
+    add(g,cyl(.07,.045),blue,0,0,.58,Math.PI/2);
     hand(g, 0, -.04, .48);
     return { g, spin };
   }
   const models = [screwdriver(), pistol(blue, .24, .025), pistol(orange, .32, .035), saw(), torch()];
-  for (const m of models) { m.g.visible = false; scene.add(m.g); }
+  for (const m of models) { batchParts(m.g); batchParts(m.spin); m.g.visible = false; scene.add(m.g); }
 
   // Faíscas.
   const sparks = Array.from({ length: 60 }, () => {
@@ -186,11 +209,16 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
   // A peça só sai quando a última camada dela termina.
   const gone = n => fasteners.every(f => pieces[f.stage] !== pieces[n] || f.done);
   function finishStage(n, silent) {
+    if (gone(n) && !silent && !sound.gentle) {
+      const copy=pieces[n].clone(), center=areas[n].getCenter(new THREE.Vector3());
+      const lift=new THREE.Group();lift.position.copy(center);copy.position.sub(center);
+      lift.add(copy);scene.add(lift);departing={lift,center,t:0};
+    }
     if (gone(n)) { pieces[n].visible = false; robot.retop(areas[n]); trophy(pieces[n]); }
     if (!silent) { sound.clank(); onPiece(STAGES[n], gone(n)); }
   }
   function release(f) {
-    f.done = true; f.ring.visible = false; spark(f.pos, 8); sound.clank();
+    f.done = true; f.ring.visible = false; spark(f.pos, 8); sound.release(kit); sound.motor(0);
     if (leaving) leaving.f.g.visible = false;
     leaving = { f, t: 0 };
     if (!fasteners.some(o => o.stage === f.stage && !o.done)) finishStage(f.stage);
@@ -217,7 +245,14 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
   }
 
   const rest = new THREE.Vector3(), up = new THREE.Vector3(), goal = new THREE.Vector3(), aim = document.getElementById('aim'), label = document.getElementById('work');
-  function update(dt, holding) {
+  let departing;
+  function update(dt, holding, shopping=false) {
+    if (departing) {
+      const d=departing, u=Math.min(1,d.t+=dt*1.45);
+      d.lift.position.y=d.center.y+.42*Math.sin(u*Math.PI)+u*u*.6;
+      d.lift.rotation.y=.26*u;d.lift.scale.setScalar(1-u*u);
+      if(u===1){scene.remove(d.lift);departing=null;}
+    }
     time += dt;
     for (const s of sparks) if (s.life > 0) {
       s.life -= dt; s.v.y -= 9 * dt; s.m.position.addScaledVector(s.v, dt); s.m.lookAt(s.m.position.clone().add(s.v)); s.m.visible = s.life > 0;
@@ -228,8 +263,12 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
       else { f.g.visible = true; f.body.position.y += dt * .9; f.body.rotation.y += dt * 12; f.body.scale.setScalar(Math.max(0, 1 - t / .5)); if (t > .5) { f.g.visible = false; leaving = null; refresh(); } }
       if (f.halves && t > .5) { f.g.visible = false; leaving = null; refresh(); }
     }
-    mark.opacity = .55 + .35 * Math.sin(time * 5);
-    models.forEach((m, i) => m.g.visible = active && i === kit);
+    mark.opacity = sound.gentle ? .85 : .76 + .21 * Math.sin(time * 3.5);
+    models.forEach((m, i) => m.g.visible = active && !shopping && i === kit);
+    if (shopping && active) {
+      tapped=0; sound.motor(0); label.textContent=''; aim.classList.remove('working');
+      return;
+    }
     if (!active) { sound.motor(0); return; }
     const t = target(), stage = current() >= 0 ? STAGES[current()] : null, m = models[kit];
     const covered = t && terrain.heightAt(t.pos.x, t.pos.z) > t.pos.y + .05;
@@ -243,6 +282,7 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     tick -= dt;
     // Pose: parada no canto da tela ou encostada na fixação.
     rest.set(.34 * Math.min(1, camera.aspect * .65), -.3, -.95); camera.localToWorld(rest);
+    if (!m.placed) { m.g.position.copy(rest); m.placed = true; }
     if (working) {
       up.copy(camera.position).sub(t.pos).normalize().add(new THREE.Vector3(0, 1.4, 0)).normalize();
       if (stage.type === 'cable') up.set(camera.position.x - t.pos.x, .9, camera.position.z - t.pos.z).normalize();
@@ -250,19 +290,22 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
       if (stage.type === 'weld') goal.x += (t.p - .5) * .44;
       if (stage.type === 'cable') goal.addScaledVector(up, -.3 + Math.sin(time * 38) * .07 - t.p * .08);
       if (kit === 1 || kit === 2) goal.x += Math.sin(time * 70) * .004;
-      m.g.position.lerp(goal, Math.min(1, dt * 14)); m.g.lookAt(m.g.position.clone().add(up));
+      m.g.position.lerp(goal, 1-Math.exp(-dt*17));
+      const prior = m.g.quaternion.clone();
+      m.g.lookAt(m.g.position.clone().add(up));
+      m.g.quaternion.slerp(prior,Math.exp(-dt*18));
       const before = t.p; t.p = Math.min(1, t.p + dt / stage.time);
       if (stage.type === 'screw' || stage.type === 'bolt') { t.body.rotation.y += dt * (kit ? 16 : 5); t.body.position.y = t.p * .12; m.spin.rotation.z -= dt * (kit ? 30 : 5); }
       else if (stage.type === 'rivet') { m.spin.rotation.z -= dt * 40; t.body.scale.set(1, 1 - t.p * .7, 1); if (Math.random() < dt * 25) spark(t.pos, 2); }
       else if (stage.type === 'cable') spark(t.pos, Math.random() < dt * 40 ? 3 : 0);
       else { m.spin.scale.setScalar(.8 + Math.random() * .5); if (Math.random() < dt * 40) spark(goal, 3); t.body.children[1].scale.x = 1 - t.p * .9; }
       sound.motor([0, 190, 130, 75, 340][kit]);
-      if (kit === 0 && (before * 7 | 0) !== (t.p * 7 | 0)) sound.sand(.07, 3200, .12);
+      if (kit === 0 && (before * 7 | 0) !== (t.p * 7 | 0)) sound.click();
       if (t.p >= 1) release(t);
     } else {
       sound.motor(0);
       m.g.position.lerp(rest, Math.min(1, dt * 12));
-      m.g.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.15, .25, 0)));
+      m.g.quaternion.slerp(camera.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.15,.25,0))),1-Math.exp(-dt*17));
       m.spin.position.z = 0;
     }
     aim.classList.toggle('working', !!t && t.p > 0 && !t.done);
@@ -292,6 +335,7 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     save: () => ({ kit, done: fasteners.filter(f => f.done).map(f => f.id) }),
     // Sem dados, volta ao robô inteiro.
     load(d) {
+      if(departing){scene.remove(departing.lift);departing=null;}
       kit = d?.kit || 0; leaving = null; trophies.clear();
       for (const f of fasteners) {
         f.done = !!d?.done.includes(f.id); f.p = 0; f.body.position.set(0, 0, 0); f.body.scale.set(1, 1, 1);
