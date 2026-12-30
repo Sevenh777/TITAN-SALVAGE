@@ -67,3 +67,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Compras na oficina e paisagem · 0.16.0
 - Branch `feature/horizonte-0.13.0`, PR #3. Conferir no celular a compra direta na vitrine, com a rotação automática ligada e desligada. Aguardar aprovação para mesclar.
+
+## Indicação da próxima compra · 0.16.1
+- Branch `feature/oficina-indicadores-0.16.1`. No Android, conferir a leitura do preço e a posição da seta ao entrar com a luva nível 2 e 206 CR. Segurar a pá deve mostrar 200 CR e o toque curto deve equipá-la e deixar 6 CR. Aguardar aprovação para mesclar.
