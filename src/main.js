@@ -12,7 +12,7 @@ import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle, KITS } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.16.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.16.1', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -117,17 +117,67 @@ function setMode(on) {
 const distance = () => Math.hypot(WORKSHOP.x - player.x, WORKSHOP.z - player.z);
 const nearShop = () => distance() < 7;
 const browsing = () => nearShop() && Math.cos(player.yaw)<-.12 && player.z<32;
-const affordable = () => (STEPS[state.step + 1] && state.credits >= STEPS[state.step + 1].price) ||
-  (state.step >= VACUUM_STEP && state.bots < MAX_BOTS && state.credits >= botPrice(state.bots));
-let couldBuy = false, atWorkshop = false;
+let suggestion=null, atWorkshop=false;
+const projected = new THREE.Vector3();
+const priceText = n => n.toLocaleString('pt-BR')+' CR';
+const displayName = name => name.replace(/ N(\d+)$/, ' · nível $1');
+function refreshOffers() {
+  const catalog=offers(), next=STEPS[state.step+1]?.tool;
+  const order=dismantling ? ['kit',next,'bot'] : [next,'kit','bot'];
+  for(const item of Object.values(catalog)) item.ready=item.status==='À venda' && state.credits>=item.price;
+  workshop.refresh(catalog);
+  const id=order.find(key=>catalog[key]?.ready);
+  const target=id==='kit'?'kit'+KITS.indexOf(dismantle.nextKit):id;
+  const item=catalog[id];
+  if(suggestion?.target===target && suggestion?.price===item?.price) return;
+  suggestion=item ? {target,name:displayName(item.name),price:item.price} : null;
+  if (!suggestion) return;
+  $('offerName').textContent=suggestion.name;
+  $('offerPrice').textContent=priceText(item.price);
+  if(!nearShop())hint(suggestion.name+' · '+priceText(item.price)+' · Vá até a oficina');
+}
+function locateUpgrade(near) {
+  const show=near && !!suggestion;
+  $('hud').classList.toggle('shopping',near);
+  $('hud').classList.toggle('guiding',show);
+  $('offer').hidden=$('locator').hidden=!show;
+  if (!show) return;
+  // A projeção usa a mesma tela lógica que a mira, inclusive em modo girado.
+  workshop.anchor(suggestion.target,projected).applyMatrix4(camera.matrixWorldInverse);
+  const {width:w,height:h}=viewport;
+  const behind=projected.z>=-.05;
+  if(!behind)projected.applyMatrix4(camera.projectionMatrix);
+  const x=behind ? (projected.x>=0?w+100:-100) : w*(1+projected.x)/2;
+  const y=behind ? h/2 : h*(1-projected.y)/2;
+  const onScreen=!behind && x>=20 && x<=w-20 && y>=43 && y<=h-12;
+  let px=x,py=y-24,angle=0;
+  // As placas suspensas ficam acima das pás, sopradores e escavadeira.
+  // Aponte de lado para deixar o preço e o produto visíveis.
+  const id=suggestion.target;
+  let side=id==='shovel' ? -1 : id==='blower'||id==='excavator' ? 1 : 0;
+  if (onScreen && (side || y<102)) {
+    if (!side) side=x<w/2?-1:1;
+    if (x+side*29<22 || x+side*29>w-22) side=-side;
+    px=x+side*29;py=y;angle=side*Math.PI/2;
+  }
+  if(!onScreen){
+    px=Math.max(25,Math.min(w-25,x));
+    py=Math.max(84,Math.min(h-32,y));
+    angle=Math.atan2(py-y,px-x)+Math.PI/2;
+  }
+  const marker=$('locator');
+  marker.classList.toggle('pulse',onScreen && !sound.gentle);
+  marker.style.transform='translate('+Math.round(px-17)+'px,'+Math.round(py-17)+'px) rotate('+angle+'rad)';
+}
 // Seta e distância até a oficina; a loja só abre lá.
 function guide() {
   const near = nearShop(), dx = WORKSHOP.x - player.x, dz = WORKSHOP.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  if (near && !atWorkshop) hint('Toque no produto ou no preço para comprar');
+  if (near && !atWorkshop) hint('Toque para comprar · Segure para ver o preço');
+  locateUpgrade(near);
   atWorkshop = near;
   $('arrow').style.transform = `rotate(${Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos)}rad)`;
   $('arrow').hidden = near;
-  $('nav').classList.toggle('available', !!affordable() && !dismantling);
+  $('nav').classList.toggle('available', !!suggestion);
   let destination = near ? 'Na oficina' : `Oficina · ${Math.round(distance())} m`;
   // Desmontando com a ferramenta certa, a seta aponta a peça da vez.
   const t = dismantling && dismantle.ready && dismantle.nearest(player.x, player.z);
@@ -154,10 +204,8 @@ function hud() {
   $('mode').textContent = dismantling ? 'Voltar a escavar' : 'Desmontar o robô';
   $('final').hidden = !dismantle.finished;
   if (dismantling) $('tool').textContent = dismantle.kitName;
-  workshop.refresh(offers());
-  const can = !!affordable();
-  if (can && !couldBuy && !nearShop()) hint('Créditos para melhorar: vá até a oficina');
-  couldBuy = can;
+  refreshOffers();
+  locateUpgrade(nearShop());
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ v: 1, world: WORLD, ladder: LADDER, ...state, player, time: sky.time, desm: dismantle.save(), sand: terrain.serialize() })); } catch {}
@@ -233,17 +281,26 @@ canvas.addEventListener('pointermove', ev => {
   }
   f.x=x; f.y=y;
 });
+const PREVIEW_MS=330;
+function previewProduct(f) {
+  f.preview=true;
+  const kit=f.product.startsWith('kit') && f.product!=='kit' ? KITS[Number(f.product.slice(3))] : null;
+  const item=kit||offers()[f.product];
+  hint(displayName(item.name)+' · '+(item.price?priceText(item.price):item.status));
+}
 const release = ev => {
   const f = fingers.get(ev.pointerId); if (!f) return;
   fingers.delete(ev.pointerId);
-  if (ev.type !== 'pointerup' || city.active || f.moved || f.digging || performance.now()-f.at>=450) return;
+  if (ev.type !== 'pointerup' || city.active || f.moved || f.preview || f.digging) return;
   const {x,y}=point(ev);
   if (Math.hypot(x-f.sx,y-f.sy)>10) return;
   if (f.product) {
-    if (productAt(x,y)===f.product) purchase(f.product);
+    if (productAt(x,y)!==f.product) return;
+    if (performance.now()-f.at>=PREVIEW_MS) previewProduct(f);
+    else purchase(f.product);
     return;
   }
-  if (!productAt(x,y)) digAim();
+  if (performance.now()-f.at<450 && !productAt(x,y)) digAim();
 };
 // A soltura pode chegar fora do canvas ou sobre um botão da oficina.
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
@@ -270,7 +327,11 @@ for (const type of ['touchend','touchcancel']) window.addEventListener(type, ev 
 function heldPointer() {
   for (const [id,f] of fingers) {
     // Só repetir enquanto o navegador confirma a captura desse contato.
-    if (f.product || !canvas.hasPointerCapture(id)) continue;
+    if (!canvas.hasPointerCapture(id)) continue;
+    if (f.product) {
+      if (!f.preview && !f.moved && nearShop() && performance.now()-f.at>=PREVIEW_MS) previewProduct(f);
+      continue;
+    }
     if (f.digging || (!f.moved && performance.now() - f.at > 250)) return f;
   }
 }
@@ -332,7 +393,7 @@ function purchase(id) {
     if (id==='bot') return hint('Compre o aspirador para liberar o robô');
     if (id==='kit') return hint('Revele 98% do TITAN para liberar a desmontagem');
     const next=STEPS[state.step+1];
-    return hint('Primeiro compre '+offers()[next.tool].name);
+    return hint(item.name+' · '+priceText(item.price)+' · Primeiro compre '+offers()[next.tool].name);
   }
   if (rig.busy) return hint('Aguarde o fim da escavação');
   if (state.credits<item.price) {

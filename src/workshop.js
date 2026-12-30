@@ -436,15 +436,45 @@ export function createWorkshop(scene) {
     const key=JSON.stringify(items);if(key===last)return;
     last=key;
     for(const {id,index} of slots){
-      const {name,price,status}=items[id],y=index*176;
-      ctx.fillStyle='#ffebbf';ctx.fillRect(0,y,512,176);
-      ctx.fillStyle=status==='À venda'?'#006355':'#49331f';ctx.fillRect(0,y,512,84);
-      ctx.textAlign='center';ctx.font='bold 55px sans-serif';ctx.fillStyle='#fff6dd';
-      ctx.fillText(name,256,y+61,482);
-      ctx.fillStyle='#35251f';ctx.font='bold 54px sans-serif';
-      ctx.fillText(price?(status==='À venda'?'Comprar · ':'')+price.toLocaleString('pt-BR')+' CR'+(status==='À venda'?'':' · '+status):status,256,y+147,475);
+      const {name,price,status,ready}=items[id],y=index*176;
+      const locked=status==='Bloqueado';
+      ctx.fillStyle=ready?'#76ffda':locked?'#49392d':'#1d3740';
+      ctx.fillRect(0,y,512,176);
+      ctx.fillStyle=ready?'#072d30':'#fff4d8';
+      ctx.textAlign='center';ctx.font='bold 59px sans-serif';
+      ctx.fillText(name,256,y+59,476);
+      ctx.fillStyle=ready?'#103634':locked?'#ffedcb':'#ffcf77';
+      ctx.fillRect(5,y+70,502,101);
+      ctx.fillStyle=ready?'#98ffdf':'#211d16';
+      ctx.font='900 91px sans-serif';
+      ctx.fillText(price?price.toLocaleString('pt-BR')+' CR':status,price?287:256,y+154,price?399:469);
+      if(!price) continue;
+      ctx.save();ctx.translate(48,y+121);
+      if(locked) {
+        ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=8;
+        ctx.beginPath();ctx.arc(0,-6,14,Math.PI,2*Math.PI);ctx.stroke();
+        ctx.fillRect(-22,-6,44,33);
+      } else {
+        ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=10;
+        ctx.beginPath();ctx.moveTo(-23,3);ctx.lineTo(0,-20);ctx.lineTo(23,3);
+        ctx.moveTo(0,-18);ctx.lineTo(0,26);ctx.stroke();
+      }
+      ctx.restore();
     }
     atlas.needsUpdate=true;
+  }
+
+  // Pontos junto aos modelos, em coordenadas locais. Cada ferramenta do balcão
+  // tem um ponto próprio, mesmo dividindo a placa com os outros níveis.
+  const targets={
+    shovel:[-4.19,1.49,2.25], blower:[-2.56,1.54,2.34], hand:[-1.34,1.68,.84],
+    vacuum:[3.65,1.13,2.45], bot:[2.1,.52,2.52], excavator:[3.58,1.27,.82]
+  };
+  for(let i=0;i<4;i++)targets['kit'+(i+1)]=[.042+i*.489,.784,1.66];
+  function anchor(id,out) {
+    const point=targets[id];
+    if (!point) return null;
+    return shop.localToWorld(out.fromArray(point));
   }
   // Alvos de toque só para peças estreitas. Ficam junto dos modelos e
   // continuam sujeitos à oclusão de paredes, pilares e produtos à frente.
@@ -502,5 +532,5 @@ export function createWorkshop(scene) {
   }
   const surfaces=[];
   shop.traverse(o=>{if(o.isMesh && !o.material.transparent) surfaces.push(o);});
-  return {refresh,pick,walk,update};
+  return {refresh,pick,walk,update,anchor};
 }
