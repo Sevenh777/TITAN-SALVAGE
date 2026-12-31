@@ -1,5 +1,5 @@
 # TITAN Salvage 0.17.0 · Salvamento
-31/12/2026 · cursor/safer-save-load-e329
+31/12/2026 · cursor/safer-save-load-e329 · código 962fda9
 
 - src/main.js, src/terrain.js e src/dismantle.js — o save inteiro é conferido antes de qualquer dado entrar no jogo. Terreno de outro tamanho, JSON quebrado ou campos inválidos não são aplicados pela metade. O original fica em `titan-salvage:p01:backup` e o jogo não grava por cima até o jogador escolher Continuar ou Recomeçar. Saves atuais e a migração da escada (`ladder`) e do mundo antigo seguem iguais. Formato `v: 1` mantido.
 - index.html e src/hud.css — aviso em português quando o carregamento falha, com Continuar e Baixar save original. Em Áudio e opções: Exportar save e Importar save. O diálogo rola em tela baixa.
