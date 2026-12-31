@@ -244,7 +244,7 @@ export async function createRobot(scene) {
   const { group, parts } = built;
   const tip = built.tip || group.userData.tip || FINGER;
   scene.add(group);
-  missingHeadBits(parts);
+  if (source !== 'glb') missingHeadBits(parts);
   for (const name of PART_ORDER) if (!parts.find(p => p.name === name)) {
     const g = new THREE.Group(); g.name = name; group.add(g); parts.push(g);
   }
@@ -252,7 +252,7 @@ export async function createRobot(scene) {
   const CELL = .25, N = Math.round(SIZE / CELL), top = new Float32Array(N * N).fill(-Infinity);
   const owner = new Int16Array(N * N).fill(-1);
   group.updateMatrixWorld(true);
-  mergeParts(parts);
+  if (source !== 'glb') mergeParts(parts);
   group.updateMatrixWorld(true);
   const down = new THREE.Raycaster(), dir = new THREE.Vector3(0, -1, 0), meshes = [], bounds = new THREE.Box3();
   parts.forEach((p, pi) => p.traverse(o => { if (o.isMesh) meshes.push([o, bounds.setFromObject(o).clone(), pi]); }));
@@ -328,5 +328,13 @@ export async function createRobot(scene) {
     const steel = topAt(x, z);
     return steel > feet + 1.15 && steel > FLOOR;
   }
-  return { signal, revealed, discoveries, raycast, topAt, retop, blocked, parts, source, group, tip: { x: tipX, z: tipZ } };
+  const named = name => {
+    let found = null;
+    group.traverse(o => { if (!found && (o.name === name || o.userData.node === name)) found = o; });
+    return found;
+  };
+  const showNode = (name, on) => {
+    group.traverse(o => { if (o.name === name || o.userData.node === name) o.visible = on; });
+  };
+  return { signal, revealed, discoveries, raycast, topAt, retop, blocked, parts, source, group, tip: { x: tipX, z: tipZ }, points: built.points || {}, named, showNode };
 }

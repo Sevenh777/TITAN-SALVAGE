@@ -8,7 +8,7 @@ from mathutils import Vector, Matrix, Euler
 # TITAN SALVAGE - Alien Jaeger War Mech Builder (Blender 4.2 LTS) - v2 Polished
 # Dynamic mid-battle pose: wide braced lunge, twisted torso leaning back,
 # head tilted skyward toward target, right arm thrust up with glowing energy
-# cannon & splayed fingers (highest point), left arm braced with plasma blade.
+# cannon & splayed fingers (highest point), left arm drawn back aiming a second plasma cannon forward.
 # ==============================================================================
 
 OUT_DIR = "/workspace/titan-model"
@@ -816,7 +816,7 @@ def build_right_arm_cannon(torso, mats):
 
 
 def build_left_arm_blade(torso, mats):
-    """Left Arm drawn back defensively with a sleek dark-steel + glowing cyan alien combat blade."""
+    """Left Arm drawn back defensively, aiming its integrated plasma cannon (cannon_emitter_L) forward."""
     bm_sh = bmesh.new()
     add_cylinder_between(bm_sh, (0, 0, -0.9), (0, 0, 0.4), 1.25, 1.15, segs=14, mat_idx=0)
     add_cylinder_between(bm_sh, (-1.1, 0, -0.2), (1.1, 0, -0.2), 0.85, 0.85, segs=12, mat_idx=1)
@@ -907,30 +907,38 @@ def build_left_arm_blade(torso, mats):
                                  bevel_width=0.06, bevel_segments=2)
     assign_materials(fa_armor_L, [mats["primary"]])
 
-    # Sleek Dark-Steel & Glowing Cyan Plasma Alien Forearm Blade (blade_L)
-    bm_bl = bmesh.new()
-    # Dark armored blade mount housing
-    add_box_tapered(bm_bl, (1.42, 0.0, -3.2), (0.52, 0.85, 3.8), taper_top=(0.85, 0.85), mat_idx=0)
-    # Brushed titanium swept glaive spine
-    blade_rings = [
-        transform_profile(profile_octa(0.16, 0.45, 0.48), -1.4, offset=(1.75, 0.15)),
-        transform_profile(profile_octa(0.20, 0.85, 0.48), -4.2, offset=(1.92, -0.05)),
-        transform_profile(profile_octa(0.15, 0.82, 0.48), -7.4, offset=(1.88, -0.35)),
-        transform_profile(profile_octa(0.08, 0.45, 0.48), -9.9, offset=(1.75, -0.68)),
-        transform_profile(profile_octa(0.02, 0.08, 0.48), -11.2, offset=(1.68, -0.88)),
-    ]
-    add_loft_to_bm(bm_bl, blade_rings, mat_idx=1)
-    # Glowing cyan plasma cutting edge protruding cleanly along the front edge!
-    edge_rings = [
-        transform_profile(profile_octa(0.07, 0.24, 0.45), -3.2, offset=(1.90, -0.82)),
-        transform_profile(profile_octa(0.08, 0.28, 0.45), -6.8, offset=(1.88, -1.16)),
-        transform_profile(profile_octa(0.06, 0.22, 0.45), -9.8, offset=(1.76, -1.18)),
-        transform_profile(profile_octa(0.02, 0.06, 0.45), -11.35, offset=(1.68, -0.95)),
-    ]
-    add_loft_to_bm(bm_bl, edge_rings, mat_idx=2)
-    blade_L = create_mesh_obj("blade_L", bm_bl, parent=forearm_L,
-                              bevel_width=0.03, bevel_segments=1)
-    assign_materials(blade_L, [mats["frame"], mats["steel"], mats["glow_weapon"]])
+    # Integrated Alien Energy Cannon / Plasma Accelerator on the LEFT forearm (cannon_emitter_L)
+    # Mirror of cannon_emitter_R: the left forearm runs along local -Z, so the right cannon's
+    # +Z layout is mirrored through Z -> -Z. The drawn-back left forearm points forward, so the
+    # muzzle aims forward past the left wrist.
+    bm_can = bmesh.new()
+    for sign in (-1, 1):
+        rail_rings = [
+            transform_profile(profile_octa(0.28, 0.62, 0.42), -1.3, offset=(sign * 1.52, -0.45)),
+            transform_profile(profile_octa(0.36, 0.82, 0.42), -3.6, offset=(sign * 1.78, -0.58)),
+            transform_profile(profile_octa(0.32, 0.72, 0.42), -5.8, offset=(sign * 1.62, -0.48)),
+            transform_profile(profile_octa(0.18, 0.45, 0.45), -7.25, offset=(sign * 1.38, -0.35)),
+        ]
+        add_loft_to_bm(bm_can, rail_rings, mat_idx=0)
+        # Exposed bright glowing plasma conduit along outer & front face of each rail
+        add_box_tapered(bm_can, (sign * 1.68, -1.25, -4.35), (0.20, 0.22, 4.9),
+                        taper_top=(0.82, 0.82), mat_idx=2)
+    # Central glowing plasma barrel channel along front of forearm
+    add_box_tapered(bm_can, (0, -1.78, -4.15), (0.48, 0.26, 4.6),
+                    taper_top=(0.85, 0.85), mat_idx=2)
+    # Capacitor cooling fins bridging the glowing plasma channel
+    for k in range(4):
+        zk = -(2.0 + k * 0.95)
+        add_box_tapered(bm_can, (0, -1.88, zk), (1.42, 0.34, 0.24),
+                        taper_top=(0.88, 0.85), mat_idx=1, rot_euler=(-0.18, 0, 0))
+    # Ringed glowing plasma muzzle cuff at wrist
+    add_cylinder_between(bm_can, (0, 0, -5.75), (0, 0, -6.22), 1.36, 1.28, segs=16, mat_idx=1)
+    add_cylinder_between(bm_can, (0, 0, -6.18), (0, 0, -6.50), 1.22, 1.15, segs=16, mat_idx=2)
+    # Glowing muzzle aperture disc facing forward along the barrel
+    add_cylinder_between(bm_can, (0, 0, -6.46), (0, 0, -6.58), 0.78, 0.70, segs=16, mat_idx=2)
+    cannon_L = create_mesh_obj("cannon_emitter_L", bm_can, parent=forearm_L,
+                               bevel_width=0.05, bevel_segments=2)
+    assign_materials(cannon_L, [mats["secondary"], mats["dusty"], mats["glow_weapon"]])
 
     bm_hl = bmesh.new()
     palm_rings = [
@@ -1242,6 +1250,562 @@ def setup_render_studio_and_render(max_z, head_max_z):
     scene.render.filepath = os.path.join(OUT_DIR, "render_closeup_hand_head.png")
     bpy.ops.render.render(write_still=True)
 
+    # 4. Joint close-up: right elbow, showing the locking clamp (ring, central
+    # hex bolt, radial lugs), plate bolts and the dark cable/hose connector.
+    elbow_pos = bpy.data.objects["forearm_R"].matrix_world.translation
+    point_cam(elbow_pos + Vector((-9.0, -7.0, 2.0)), elbow_pos, lens=42.0)
+    scene.render.filepath = os.path.join(OUT_DIR, "render_closeup_joint.png")
+    bpy.ops.render.render(write_still=True)
+
+
+
+# ------------------------------------------------------------------------------
+# Dismantling hardware: hex bolts on armor plates, locking clamps/collars at
+# joints, cable + hydraulic connectors bridging joints, panel-gap seam rings,
+# and dismantle_point_<part> locators. Added after the base model is built and
+# its bevel modifiers are applied, so placement can raycast the real surfaces.
+# ------------------------------------------------------------------------------
+from mathutils.bvhtree import BVHTree
+
+_BVH = {}
+_NEW_NODES = []
+
+
+def _bvh(obj):
+    b = _BVH.get(obj.name)
+    if b is None:
+        b = BVHTree.FromPolygons([v.co.copy() for v in obj.data.vertices],
+                                 [tuple(p.vertices) for p in obj.data.polygons])
+        _BVH[obj.name] = b
+    return b
+
+
+def _raycast(obj, origin_w, dir_w, max_dist=1e6):
+    inv = obj.matrix_world.inverted()
+    o = inv @ Vector(origin_w)
+    d = inv.to_3x3() @ Vector(dir_w)
+    scale = d.length
+    if scale < 1e-9:
+        return None
+    d = d / scale
+    loc, nrm, idx, dist = _bvh(obj).ray_cast(o, d, max_dist * scale)
+    if loc is None:
+        return None
+    loc_w = obj.matrix_world @ loc
+    n_w = (obj.matrix_world.to_3x3().inverted().transposed() @ nrm).normalized()
+    return loc_w, n_w, (loc_w - Vector(origin_w)).length
+
+
+def _all_meshes():
+    return [o for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith("studio_")]
+
+
+def _occluded(point, normal, meshes, ignore, dist=3.0):
+    start = point + normal * 0.06
+    for o in meshes:
+        if o.name in ignore:
+            continue
+        hit = _raycast(o, start, normal, dist)
+        if hit is not None:
+            return True
+    return False
+
+
+def _basis(n):
+    z = Vector(n).normalized()
+    ref = Vector((0, 0, 1)) if abs(z.z) < 0.9 else Vector((1, 0, 0))
+    x = ref.cross(z).normalized()
+    y = z.cross(x).normalized()
+    return x, y, z
+
+
+def _ring(center, x, y, r, segs, phase=0.0):
+    pts = []
+    for i in range(segs):
+        a = phase + 2.0 * math.pi * i / segs
+        pts.append(Vector(center) + x * (math.cos(a) * r) + y * (math.sin(a) * r))
+    return pts
+
+
+def add_hex_bolt(bm, pos, normal, r=0.36, h=0.30, washer=1.38, mat_idx=0, sink=0.05):
+    """Chunky hex bolt head on a round washer, axis along normal."""
+    x, y, z = _basis(normal)
+    p = Vector(pos) - z * sink
+    add_loft_to_bm(bm, [_ring(p, x, y, r * washer, 6), _ring(p + z * 0.11, x, y, r * washer, 6)], mat_idx=mat_idx)
+    add_loft_to_bm(bm, [_ring(p + z * 0.09, x, y, r, 6, math.pi / 6),
+                       _ring(p + z * (0.09 + h), x, y, r * 0.9, 6, math.pi / 6)], mat_idx=mat_idx)
+
+
+def add_collar(bm, center, axis, r_in, r_out, half_w, segs=16, mat_idx=0):
+    """Solid locking collar / ring around a joint axis."""
+    x, y, z = _basis(axis)
+    c = Vector(center)
+    a0, a1 = c - z * half_w, c + z * half_w
+    rings = [
+        (_ring(a0, x, y, r_in, segs), _ring(a0, x, y, r_out, segs)),
+        (_ring(a1, x, y, r_in, segs), _ring(a1, x, y, r_out, segs)),
+    ]
+    (i0, o0), (i1, o1) = rings
+    vi0 = [bm.verts.new(p) for p in i0]
+    vo0 = [bm.verts.new(p) for p in o0]
+    vi1 = [bm.verts.new(p) for p in i1]
+    vo1 = [bm.verts.new(p) for p in o1]
+    for i in range(segs):
+        j = (i + 1) % segs
+        for quad in ((vo0[i], vo0[j], vo1[j], vo1[i]),
+                     (vi0[j], vi0[i], vi1[i], vi1[j]),
+                     (vi0[i], vi0[j], vo0[j], vo0[i]),
+                     (vo1[i], vo1[j], vi1[j], vi1[i])):
+            f = bm.faces.new(quad)
+            f.material_index = mat_idx
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+
+def add_tube_path(bm, pts, radius, segs=6, mat_idx=0):
+    pts = [Vector(p) for p in pts]
+    rings = []
+    for k, p in enumerate(pts):
+        if k == 0:
+            t = pts[1] - pts[0]
+        elif k == len(pts) - 1:
+            t = pts[-1] - pts[-2]
+        else:
+            t = pts[k + 1] - pts[k - 1]
+        x, y, z = _basis(t)
+        rings.append(_ring(p, x, y, radius, segs))
+    add_loft_to_bm(bm, rings, mat_idx=mat_idx)
+
+
+def _bezier(p0, p1, p2, p3, n=7):
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        u = 1 - t
+        out.append(p0 * u ** 3 + p1 * 3 * u * u * t + p2 * 3 * u * t * t + p3 * t ** 3)
+    return out
+
+
+def _world_mesh(name, bm, parent, materials, smooth=False):
+    mesh = bpy.data.meshes.new(name + "_mesh")
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    for m in materials:
+        obj.data.materials.append(m)
+    for p in obj.data.polygons:
+        p.use_smooth = smooth
+    bpy.context.view_layer.update()
+    obj.parent = parent
+    obj.matrix_parent_inverse = parent.matrix_world.inverted()
+    _NEW_NODES.append(name)
+    return obj
+
+
+def _world_empty(name, pos, parent, direction=None):
+    obj = bpy.data.objects.new(name, None)
+    obj.empty_display_type = 'SPHERE'
+    obj.empty_display_size = 0.6
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.update()
+    if direction is not None:
+        rot = Vector(direction).normalized().to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    else:
+        rot = Matrix.Identity(4)
+    obj.parent = parent
+    obj.matrix_parent_inverse = parent.matrix_world.inverted()
+    obj.matrix_basis = Matrix.Translation(Vector(pos)) @ rot
+    _NEW_NODES.append(name)
+    return obj
+
+
+def _obj(name):
+    return bpy.data.objects[name]
+
+
+def _wpos(name):
+    return _obj(name).matrix_world.translation.copy()
+
+
+def _axis_z(name):
+    return (_obj(name).matrix_world.to_3x3() @ Vector((0, 0, 1))).normalized()
+
+
+def _bbox_center(obj):
+    cs = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    mn = Vector([min(c[i] for c in cs) for i in range(3)])
+    mx = Vector([max(c[i] for c in cs) for i in range(3)])
+    return (mn + mx) * 0.5, (mx - mn).length
+
+
+def _fib_dirs(n):
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    out = []
+    for i in range(n):
+        zz = 1.0 - 2.0 * (i + 0.5) / n
+        rr = math.sqrt(max(0.0, 1.0 - zz * zz))
+        a = golden * i
+        out.append(Vector((math.cos(a) * rr, math.sin(a) * rr, zz)))
+    return out
+
+
+def sample_plate_bolts(part, count, meshes, outward_hint=None, min_sep=1.1, ignore_extra=()):
+    """Find well-spread, camera-visible surface points on a plate for bolt placement."""
+    obj = _obj(part)
+    center, diag = _bbox_center(obj)
+    cands = []
+    for d in _fib_dirs(40):
+        x, y, z = _basis(d)
+        for ou, ov in ((0, 0), (0.28, 0), (-0.28, 0), (0, 0.28), (0, -0.28),
+                       (0.22, 0.22), (-0.22, -0.22), (0.22, -0.22), (-0.22, 0.22)):
+            origin = center + d * (diag * 0.8 + 1.0) + (x * ou + y * ov) * diag * 0.5
+            hit = _raycast(obj, origin, (center + (x * ou + y * ov) * diag * 0.35) - origin)
+            if hit is None:
+                continue
+            loc, nrm, _ = hit
+            if nrm.dot(d) < 0.25:
+                continue
+            if _occluded(loc, nrm, meshes, {part, *ignore_extra}):
+                continue
+            cands.append((loc, nrm))
+    if not cands:
+        return []
+    # score: prefer outward-facing and surfaces that look toward the front (-Y)
+    front = Vector((0, -1, 0))
+    def score(c):
+        s = c[1].dot(front) * 0.6 + c[1].z * 0.15
+        if outward_hint is not None:
+            s += c[1].dot(Vector(outward_hint)) * 0.8
+        return s
+    cands.sort(key=score, reverse=True)
+    chosen = [cands[0]]
+    while len(chosen) < count:
+        best, best_d = None, -1
+        for c in cands:
+            dmin = min((c[0] - q[0]).length for q in chosen)
+            if dmin < min_sep:
+                continue
+            val = dmin + score(c) * 0.4
+            if val > best_d:
+                best, best_d = c, val
+        if best is None:
+            break
+        chosen.append(best)
+    return chosen
+
+
+def add_bolts_for_part(part, parent_name, count, mats, meshes, outward_hint=None,
+                       min_sep=1.1, bolt_r=0.36, seam_axis=None, seam_r=None, name=None):
+    parent = _obj(parent_name)
+    pts = sample_plate_bolts(part, count, meshes, outward_hint, min_sep)
+    bm = bmesh.new()
+    for loc, nrm in pts:
+        add_hex_bolt(bm, loc, nrm, r=bolt_r, h=bolt_r * 0.85, mat_idx=0)
+    if seam_axis is not None:
+        # dark panel-gap seam ring where the plate meets the limb
+        add_seam_ring(bm, part, seam_axis, seam_r, mat_idx=1)
+    node = name or f"bolts_{part}"
+    _world_mesh(node, bm, parent, [mats["fastener"], mats["seam"]])
+    # dismantle point: average bolt position, pushed out along average normal
+    if pts:
+        p = sum((q[0] for q in pts), Vector()) / len(pts)
+        n = sum((q[1] for q in pts), Vector())
+        n = n.normalized() if n.length > 1e-6 else Vector((0, -1, 0))
+    else:
+        p, _ = _bbox_center(_obj(part))
+        n = Vector((0, -1, 0))
+    _world_empty(f"dismantle_point_{part}", p + n * 0.45, parent, n)
+    return len(pts)
+
+
+def add_seam_ring(bm, part, axis_info, seam_r, mat_idx=1):
+    """Dark thin ring around the limb axis at both ends of an armor plate (panel gap)."""
+    obj = _obj(part)
+    axis_obj, t_values = axis_info
+    if t_values is None:
+        return
+    axis = _axis_z(axis_obj)
+    origin = _wpos(axis_obj)
+    x, y, z = _basis(axis)
+    for t in t_values:
+        c = origin + axis * t
+        # measure local radius by casting outward from the axis against the plate
+        rs = []
+        for i in range(12):
+            a = 2 * math.pi * i / 12
+            d = x * math.cos(a) + y * math.sin(a)
+            hit = _raycast(obj, c, d, 6.0)
+            if hit is not None:
+                rs.append(hit[2])
+        if len(rs) < 6:
+            continue
+        rs.sort()
+        r = rs[len(rs) // 2] + 0.05
+        add_collar(bm, c, axis, r - 0.02, r + 0.07, 0.09, segs=14, mat_idx=mat_idx)
+
+
+def _limb_radius(center, axis, names, fallback):
+    meshes = [_obj(n) for n in names if n in bpy.data.objects]
+    x, y, z = _basis(axis)
+    rs = []
+    for i in range(16):
+        a = 2 * math.pi * i / 16
+        d = x * math.cos(a) + y * math.sin(a)
+        best = None
+        for o in meshes:
+            hit = _raycast(o, center, d, 8.0)
+            if hit is not None and (best is None or hit[2] < best):
+                best = hit[2]
+        if best is not None:
+            rs.append(best)
+    if not rs:
+        return fallback
+    rs.sort()
+    return rs[int(len(rs) * 0.6)]
+
+
+HINGE_JOINTS = ("shoulder", "elbow", "hip", "knee")
+
+
+def _lateral_axis(name):
+    return (_obj(name).matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
+
+
+def _extent_along(center, direction, names, max_d=6.0):
+    """Distance from center to the outermost surface along direction (ray from outside inward)."""
+    best = None
+    start = Vector(center) + Vector(direction) * max_d
+    for n in names:
+        if n not in bpy.data.objects:
+            continue
+        hit = _raycast(_obj(n), start, -Vector(direction), max_d * 2)
+        if hit is not None:
+            d = (hit[0] - Vector(center)).dot(Vector(direction))
+            if best is None or d > best:
+                best = d
+    return best
+
+
+def add_joint_hardware(joint, clamp_parent, axis, center, limb_names, mats,
+                       connector_dir, hinge_axis=None, hinge_names=None):
+    """Locking clamp hardware + cable/hydraulic connector bridging the joint."""
+    parent = _obj(clamp_parent)
+    bm = bmesh.new()
+    kind = joint.rsplit("_", 1)[0]
+    if kind in HINGE_JOINTS and hinge_axis is not None:
+        # Exposed rotary drum: locking ring + radial clamp lugs on the outer drum face
+        h = Vector(hinge_axis).normalized()
+        names = hinge_names or limb_names
+        ext = _extent_along(center, h, names)
+        if ext is None or ext < 0.6:
+            h = -h
+            ext = _extent_along(center, h, names) or 1.3
+        face = Vector(center) + h * ext
+        drum_r = _limb_radius(Vector(center) + h * (ext - 0.25), h, names, 1.0)
+        drum_r = max(0.75, min(drum_r, 1.6))
+        # locking ring sitting proud of the drum face
+        add_collar(bm, face + h * 0.10, h, drum_r * 0.50, drum_r * 0.80, 0.13, segs=12, mat_idx=0)
+        # central locking bolt
+        add_hex_bolt(bm, face + h * 0.05, h, r=drum_r * 0.34, h=0.30, washer=1.3, mat_idx=0)
+        # 3 radial clamp lugs with bolts around the ring
+        x, y, z = _basis(h)
+        ref = Vector(connector_dir)
+        a0 = math.atan2(ref.dot(y), ref.dot(x))
+        for i in range(3):
+            a = a0 + i * 2 * math.pi / 3
+            d = x * math.cos(a) + y * math.sin(a)
+            lc = face + d * (drum_r * 1.02) - h * 0.05
+            add_box_tapered(bm, lc, (0.62, 0.50, 0.62), taper_top=(0.8, 0.8), mat_idx=0,
+                            rot_euler=_rot_to(d, h))
+            add_hex_bolt(bm, lc + d * 0.30, d, r=0.24, h=0.22, mat_idx=0)
+        conn_base_r = drum_r + 0.35
+        conn_axis = _axis_z(clamp_parent)
+    else:
+        # Axial joint (wrist, ankle, neck, waist): collar around the limb with two clamp lugs
+        r = _limb_radius(center, axis, limb_names, 1.0)
+        # probe a little above/below in case the joint centre sits in a gap
+        for off in (0.45, -0.45, 0.9, -0.9):
+            r2 = _limb_radius(Vector(center) + Vector(axis) * off, axis, limb_names, 0.0)
+            r = max(r, r2)
+        r = max(0.75, min(r, 2.3))
+        x, y, z = _basis(axis)
+        add_collar(bm, center, axis, r + 0.02, r + 0.30, 0.32, segs=14, mat_idx=0)
+        add_collar(bm, center, axis, r + 0.26, r + 0.40, 0.11, segs=14, mat_idx=0)
+        lug_dir = connector_dir - z * connector_dir.dot(z)
+        if lug_dir.length < 1e-4:
+            lug_dir = x
+        lug_dir.normalize()
+        side = z.cross(lug_dir).normalized()
+        for sgn in (1, -1):
+            lc = center + side * sgn * (r + 0.40)
+            add_box_tapered(bm, lc, (0.62, 0.78, 0.95), taper_top=(0.85, 0.85), mat_idx=0,
+                            rot_euler=_rot_to(side * sgn, z))
+            add_hex_bolt(bm, lc + side * sgn * 0.40, side * sgn, r=0.28, h=0.24, mat_idx=0)
+        conn_base_r = r + 0.25
+        conn_axis = z
+    _world_mesh(f"clamp_{joint}", bm, parent, [mats["fastener"]])
+
+    # connector: hydraulic hose + cable looping across the joint, with chunky couplings
+    bm2 = bmesh.new()
+    z = Vector(conn_axis).normalized()
+    cd = Vector(connector_dir) - z * Vector(connector_dir).dot(z)
+    if cd.length < 1e-4:
+        cd = _basis(z)[0]
+    cd.normalize()
+    side = z.cross(cd).normalized()
+    span = 1.35 if kind in HINGE_JOINTS else 1.55
+    for off, rad in ((0.0, 0.18), (0.46, 0.12)):
+        base = cd * conn_base_r + side * off
+        p0 = center - z * span + base * 0.95
+        p3 = center + z * span + base * 0.95
+        p1 = center - z * (span * 0.5) + base * 1.45
+        p2 = center + z * (span * 0.5) + base * 1.45
+        path = _bezier(p0, p1, p2, p3, n=6)
+        add_tube_path(bm2, path, rad, segs=6, mat_idx=1)
+        for end, nxt in ((path[0], path[1]), (path[-1], path[-2])):
+            d = (end - nxt).normalized()
+            add_cylinder_between(bm2, end - d * 0.05, end + d * 0.42, rad * 1.9, rad * 1.7, segs=6, mat_idx=0)
+    _world_mesh(f"connector_{joint}", bm2, parent, [mats["fastener"], mats["hose"]])
+
+
+def _rot_to(out_dir, along):
+    """Euler that maps local +X to out_dir and local +Z to along (approx)."""
+    xo = Vector(out_dir).normalized()
+    zo = Vector(along).normalized()
+    yo = zo.cross(xo).normalized()
+    zo = xo.cross(yo).normalized()
+    m = Matrix((xo, yo, zo)).transposed()
+    e = m.to_euler('XYZ')
+    return (e.x, e.y, e.z)
+
+
+def add_core_lock(mats, meshes):
+    """Lockable chest-core housing: heavy ring with 6 big bolts + dismantle point."""
+    core = _obj("chest_core")
+    torso = _obj("torso")
+    # core faces roughly torso local -Y
+    front = (torso.matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
+    up = _axis_z("torso")
+    right = up.cross(front).normalized() * -1
+    center, _ = _bbox_center(core)
+    # find front face of the core bezel
+    hit = _raycast(core, center + front * 6.0, -front)
+    c = hit[0] if hit else center
+    n = front
+    bm = bmesh.new()
+    x, y, z = _basis(n)
+    # locking ring around the core housing
+    add_collar(bm, c - n * 0.10, n, 1.52, 1.86, 0.16, segs=18, mat_idx=0)
+    # 4 locking lugs with big bolts
+    for i in range(6):
+        a = math.radians(30 + i * 60)
+        d = x * math.cos(a) + y * math.sin(a)
+        p = c + d * 1.70 - n * 0.05
+        add_box_tapered(bm, p - n * 0.05, (0.62, 0.62, 0.34), taper_top=(0.8, 0.8), mat_idx=0,
+                        rot_euler=_rot_to(d, n))
+        add_hex_bolt(bm, p + n * 0.12, n, r=0.34, h=0.30, mat_idx=0)
+    _world_mesh("bolts_chest_core", bm, core, [mats["fastener"]])
+    _world_empty("dismantle_point_chest_core", c + n * 0.6, core, n)
+
+
+def add_dismantle_hardware(mats):
+    bpy.context.view_layer.update()
+    mats["fastener"] = make_pbr_mat("mat_fastener", (0.74, 0.72, 0.66), metallic=0.92, roughness=0.30)
+    mats["seam"] = make_pbr_mat("mat_panel_seam", (0.025, 0.028, 0.032), metallic=0.5, roughness=0.7)
+    mats["hose"] = make_pbr_mat("mat_connector_hose", (0.06, 0.06, 0.065), metallic=0.2, roughness=0.75)
+    meshes = _all_meshes()
+    stats = {}
+
+    # ---- bolts on armor plates (parented to the plate they hold) ----
+    plates = [
+        # part, count, outward hint, seam (axis object, t offsets along its local Z)
+        ("shoulder_armor_L", 5, (1, 0, 0.3), None),
+        ("shoulder_armor_R", 5, (-1, 0, 0.3), None),
+        ("upper_arm_armor_L", 4, (1, -0.4, 0), ("upper_arm_L", None)),
+        ("upper_arm_armor_R", 4, (-1, -0.4, 0), ("upper_arm_R", None)),
+        ("forearm_armor_L", 4, (0.6, -0.6, 0), ("forearm_L", None)),
+        ("forearm_armor_R", 4, (-0.6, -0.6, 0), ("forearm_R", None)),
+        ("thigh_armor_L", 4, (1, -0.5, 0), ("thigh_L", (0.9, 6.7))),
+        ("thigh_armor_R", 4, (-1, -0.5, 0), ("thigh_R", (0.9, 6.7))),
+        ("shin_armor_L", 4, (0.6, -0.8, 0), ("shin_L", (1.1, 6.8))),
+        ("shin_armor_R", 4, (-0.6, -0.8, 0), ("shin_R", (1.1, 6.8))),
+        ("knee_armor_L", 3, (0, -1, 0), None),
+        ("knee_armor_R", 3, (0, -1, 0), None),
+        ("torso_armor_chest_L", 4, (0.3, -1, 0), None),
+        ("torso_armor_chest_R", 4, (-0.3, -1, 0), None),
+        ("torso_armor_collar", 4, (0, 0.6, 0.6), None),
+        ("torso_armor_back_fins", 4, (0, 1, 0), None),
+        ("pelvis_armor_front", 4, (0, -1, 0), None),
+        ("pelvis_armor_rear", 3, (0, 1, 0), None),
+        ("cannon_emitter_L", 4, (0.5, -0.7, 0), None),
+        ("cannon_emitter_R", 4, (-0.5, -0.7, 0), None),
+        ("head", 3, (0, -0.6, 0.6), None),
+        ("foot_L", 3, (0, -0.6, 0.6), None),
+        ("foot_R", 3, (-0.2, -0.6, 0.6), None),
+        ("hand_L", 2, (0, -1, 0), None),
+        ("hand_R", 2, (0, -1, 0), None),
+    ]
+    for part, count, hint, seam in plates:
+        n = add_bolts_for_part(part, part, count, mats, meshes, outward_hint=hint,
+                               min_sep=0.95 if count <= 3 else 1.15,
+                               seam_axis=seam)
+        stats[part] = n
+
+    add_core_lock(mats, meshes)
+
+    # ---- joints: clamp + connector ----
+    joints = []
+    for s, sgn in (("L", 1), ("R", -1)):
+        joints.append((f"shoulder_{s}", f"upper_arm_{s}", _axis_z(f"upper_arm_{s}"), _wpos(f"upper_arm_{s}"),
+                       [f"shoulder_{s}", f"upper_arm_{s}", f"shoulder_armor_{s}"], Vector((sgn * 0.3, 1, 0)),
+                       _lateral_axis(f"shoulder_{s}") * sgn, [f"shoulder_{s}", f"upper_arm_{s}"]))
+        joints.append((f"elbow_{s}", f"forearm_{s}", _axis_z(f"forearm_{s}"), _wpos(f"forearm_{s}"),
+                       [f"upper_arm_{s}", f"forearm_{s}"], Vector((sgn * 1, 0.6, 0)),
+                       _lateral_axis(f"upper_arm_{s}") * sgn, [f"upper_arm_{s}", f"forearm_{s}"]))
+        joints.append((f"wrist_{s}", f"hand_{s}", _axis_z(f"forearm_{s}"), _wpos(f"hand_{s}"),
+                       [f"forearm_{s}", f"hand_{s}", f"forearm_armor_{s}"], Vector((sgn * 1, 0.3, 0)), None, None))
+        joints.append((f"hip_{s}", f"thigh_{s}", _axis_z(f"thigh_{s}"), _wpos(f"thigh_{s}"),
+                       [f"thigh_{s}", "pelvis", f"thigh_armor_{s}"], Vector((sgn * 1, 0.4, 0)),
+                       _lateral_axis("pelvis") * sgn, ["pelvis", f"thigh_{s}"]))
+        joints.append((f"knee_{s}", f"shin_{s}", _axis_z(f"shin_{s}"), _wpos(f"shin_{s}"),
+                       [f"thigh_{s}", f"shin_{s}"], Vector((sgn * 0.8, 1, 0)),
+                       _lateral_axis(f"thigh_{s}") * sgn, [f"thigh_{s}", f"shin_{s}"]))
+        joints.append((f"ankle_{s}", f"foot_{s}", _axis_z(f"shin_{s}"),
+                       _wpos(f"foot_{s}") + Vector((0, 0, 1.55)),
+                       [f"shin_{s}", f"foot_{s}", f"shin_armor_{s}"], Vector((sgn * 0.5, 1, 0)), None, None))
+    joints.append(("neck", "head", _axis_z("neck"), _wpos("head"), ["neck", "head"], Vector((0, 1, 0)), None, None))
+    joints.append(("waist", "torso", _axis_z("torso"), _wpos("torso"), ["pelvis", "torso"], Vector((0, 1, 0)), None, None))
+
+    for joint, parent, axis, center, limbs, cdir, hinge, hnames in joints:
+        add_joint_hardware(joint, parent, axis, center, limbs, mats, cdir, hinge, hnames)
+
+    # dismantle points for structural limb parts (at their joint / origin, pushed outward)
+    limb_points = {
+        "pelvis": (0, -1, 0), "torso": (0, -1, -0.2), "neck": (0, -1, 0),
+        "shoulder_L": (1, 0, 0), "shoulder_R": (-1, 0, 0),
+        "upper_arm_L": (1, -0.3, 0), "upper_arm_R": (-1, -0.3, 0),
+        "forearm_L": (0.5, -1, 0), "forearm_R": (-0.5, -1, 0),
+        "hand_L": (0, -1, 0), "hand_R": (0, -1, 0),
+        "thigh_L": (1, -0.5, 0), "thigh_R": (-1, -0.5, 0),
+        "shin_L": (0.5, -1, 0), "shin_R": (-0.5, -1, 0),
+        "foot_L": (0, -1, 0.3), "foot_R": (0, -1, 0.3),
+    }
+    for part, hint in limb_points.items():
+        if f"dismantle_point_{part}" in _NEW_NODES:
+            continue
+        obj = _obj(part)
+        h = Vector(hint).normalized()
+        c, diag = _bbox_center(obj)
+        hit = _raycast(obj, c + h * (diag + 2.0), -h)
+        p = hit[0] if hit else c
+        n = hit[1] if hit else h
+        _world_empty(f"dismantle_point_{part}", p + n * 0.5, obj, n)
+
+    print("DISMANTLE_STATS:", stats)
+    print("DISMANTLE_NEW_NODES:", len(_NEW_NODES))
+    return list(_NEW_NODES)
+
 
 def main():
     clear_scene()
@@ -1258,6 +1822,11 @@ def main():
     build_leg_ik(pelvis, "R", (-2.55, 0.35, -0.35), (-5.2, 4.0), -28.0, (-0.45, -1.0, 0.15), mats)
 
     total_tris, min_z, max_z, head_max_z, nodes = apply_all_modifiers_and_measure()
+
+    # Dismantling hardware (bolts, clamps, connectors, seams, locators)
+    new_nodes = add_dismantle_hardware(mats)
+    total_tris, min_z, max_z, head_max_z, nodes = apply_all_modifiers_and_measure()
+    print("NEW_NODES:", ", ".join(sorted(new_nodes)))
 
     if abs(min_z) > 0.005:
         root.location.z -= min_z

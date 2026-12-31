@@ -26,7 +26,7 @@ const ALIAS = {
   'ombro direito': ['shoulder_r', 'shoulder.r', 'r_shoulder', 'ombro_direito', 'pauldron_r', 'shoulder_armor_r'],
   'braço esquerdo': ['upper_arm_l', 'upperarm_l', 'arm_l', 'l_upper_arm', 'braço_esquerdo', 'upper_arm_armor_l'],
   'braço direito': ['upper_arm_r', 'upperarm_r', 'arm_r', 'r_upper_arm', 'braço_direito', 'upper_arm_armor_r'],
-  'antebraço esquerdo': ['forearm_l', 'lower_arm_l', 'l_forearm', 'antebraço_esquerdo', 'forearm_armor_l', 'blade_l'],
+  'antebraço esquerdo': ['forearm_l', 'lower_arm_l', 'l_forearm', 'antebraço_esquerdo', 'forearm_armor_l', 'cannon_emitter_l'],
   'antebraço direito': ['forearm_r', 'lower_arm_r', 'r_forearm', 'antebraço_direito', 'forearm_armor_r', 'cannon_emitter_r'],
   'mão esquerdo': ['hand_l', 'l_hand', 'mão_esquerdo', 'mao_l'],
   'mão direito': ['hand_r', 'r_hand', 'mão_direito', 'mao_r'],
@@ -59,8 +59,7 @@ function matchPart(name) {
     return side === 'esquerdo' ? 'mão esquerdo' : 'mão direito';
   }
   if (/chest_core|reactor|reator/.test(n)) return 'peito';
-  if (/cannon/.test(n)) return 'antebraço direito';
-  if (/blade/.test(n)) return sideOf(name) === 'direito' ? 'antebraço direito' : 'antebraço esquerdo';
+  if (/cannon/.test(n)) return sideOf(name) === 'esquerdo' ? 'antebraço esquerdo' : 'antebraço direito';
   if (/knee_armor/.test(n)) return sideOf(name) === 'direito' ? 'perna direito' : 'perna esquerdo';
   return null;
 }
@@ -73,13 +72,21 @@ function resolvePart(obj) {
   return null;
 }
 
+function nodeName(mesh) {
+  if (mesh.name && !/_mesh(_\d+)?$/.test(mesh.name)) return mesh.name;
+  for (let o = mesh.parent; o; o = o.parent) {
+    if (o.name && !/_mesh(_\d+)?$/.test(o.name) && o.name !== 'titan_root') return o.name;
+  }
+  return mesh.name;
+}
 function bake(mesh) {
   mesh.updateMatrixWorld(true);
   const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
   const mat = mesh.material;
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = m.receiveShadow = true;
-  m.name = mesh.name;
+  m.name = nodeName(mesh);
+  m.userData.node = m.name;
   return m;
 }
 
@@ -89,7 +96,7 @@ function findTip(root) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
     if (!o.isMesh) return;
-    const named = /finger_index_r|finger_.*_r|cannon/.test(norm(o.name) + '_' + norm(o.parent?.name));
+    const named = /finger_.*_r_3|finger_middle_r/.test(norm(o.name) + '_' + norm(o.parent?.name));
     if (!named && resolvePart(o) !== 'mão direito') return;
     box.setFromObject(o);
     if (box.max.y > best) {
@@ -152,6 +159,13 @@ export async function loadTitanGlb(urls = MODEL_URLS) {
   const source = gltf.scene;
   source.updateMatrixWorld(true);
   const tip = fit(source);
+  const points = {};
+  source.traverse(o => {
+    if (!o.name.startsWith('dismantle_point_')) return;
+    const p = new THREE.Vector3();
+    o.getWorldPosition(p);
+    points[o.name.slice(16)] = p;
+  });
 
   const group = new THREE.Group();
   const parts = PART_ORDER.map(name => { const g = new THREE.Group(); g.name = name; group.add(g); return g; });
@@ -167,5 +181,5 @@ export async function loadTitanGlb(urls = MODEL_URLS) {
 
   group.userData.source = url;
   group.userData.tip = tip;
-  return { group, parts, tip };
+  return { group, parts, tip, points };
 }

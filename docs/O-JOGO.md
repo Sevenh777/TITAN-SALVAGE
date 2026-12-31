@@ -29,7 +29,7 @@ Abre em paisagem no celular e no computador. Se o navegador mantiver a tela em p
 1. **Cave** a duna. A ponta de um dedo marca o lugar. A escavação desce e revela a mão, o braço, a cabeça e o resto. A areia removida vira créditos. Cada nível manual aumenta o rendimento por volume em 0,5 crédito, de 10 até 18,5. Os robôs autônomos continuam em 10.
 2. **Vá até a oficina** no deserto para comprar ferramentas melhores. Toque uma vez no produto exposto ou na etiqueta “Comprar” para adquirir o nível indicado. A compra é imediata e o jogo equipa a ferramenta. Se faltar saldo ou algum requisito, o toque mostra o motivo. A escavadeira fica em exposição como maquete no anexo. No fundo da mina, o elevador sobe até a superfície.
 3. **Descubra o robô.** Com 98% revelado, a desmontagem é liberada.
-4. **Desmonte:** mire no ponto azul e segure. Siga a seta até a peça da vez.
+4. **Desmonte:** mire no parafuso, no grampo ou no ponto azul e segure. Primeiro saem as placas, depois os membros, e o núcleo do peito por último.
 
 ## Controles
 | Ação | Celular | Computador |
