@@ -1,5 +1,5 @@
 # TITAN Salvage 0.18.0 · Titã em pé e mina vertical
-31/12/2026 · cursor/titan-vertical-3d3e
+31/12/2026 · cursor/titan-vertical-3d3e · código 6457389
 
 - src/robot.js, src/titan-glb.js e assets/models/titan.glb — o Titã fica em pé, em pose de batalha, com o braço direito erguido. O visual vem do GLB (`assets/models/titan.glb`); se o arquivo faltar, entra um modelo procedural de reserva. As peças seguem os nomes dos nós (`head`, `hand_R`, `finger_index_R_3`, `thigh_L` etc.). O modelo é escalado por igual para caber na mina, com a ponta do dedo na superfície.
 - src/terrain.js — mina com fundo em −42 m. O save do terreno passa a 32 bits em milímetros. A área jogável foi a 64 m para caber a pose.
