@@ -12,7 +12,7 @@ import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle, KITS } from './dismantle.js';
 import { createCity } from './city.js';
 
-const VERSION = '0.16.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.17.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -159,18 +159,63 @@ function hud() {
   if (can && !couldBuy && !nearShop()) hint('Créditos para melhorar: vá até a oficina');
   couldBuy = can;
 }
+const BACKUP = `${KEY}:backup`;
+let holdSave = false, saveWarned = false, pendingAlert = '';
+const snapshot = () => ({ v: 1, world: WORLD, ladder: LADDER, credits: state.credits, step: state.step, bots: state.bots, player: { ...player }, time: sky.time, desm: dismantle.save(), sand: terrain.serialize() });
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, world: WORLD, ladder: LADDER, ...state, player, time: sky.time, desm: dismantle.save(), sand: terrain.serialize() })); } catch {}
+  if (holdSave) return false;
+  try { localStorage.setItem(KEY, JSON.stringify(snapshot())); saveWarned = false; return true; }
+  catch { if (!saveWarned) { saveWarned = true; hint('Não foi possível salvar o progresso.'); } return false; }
+}
+function readSave(raw) {
+  const d = JSON.parse(raw); if (d?.v !== 1) return { kind: 'invalid' };
+  // Outro terreno (0.8.0): o jogo recomeça e o save anterior fica guardado numa cópia.
+  if (d.world !== WORLD) return { kind: 'world', data: d };
+  const step = d.ladder !== LADDER && d.step >= BLOWER_STEP ? d.step + 3 : d.step;
+  const bots = Math.min(MAX_BOTS, d.bots ?? 0);
+  if (!Number.isFinite(d.credits) || d.credits < 0) return { kind: 'invalid' };
+  if (!Number.isInteger(step) || !STEPS[step]) return { kind: 'invalid' };
+  if (!Number.isInteger(d.bots ?? 0) || (d.bots ?? 0) < 0) return { kind: 'invalid' };
+  if (d.player != null && !['x', 'z', 'yaw', 'pitch'].every(k => Number.isFinite(d.player[k]))) return { kind: 'invalid' };
+  if (d.time != null && !Number.isFinite(d.time)) return { kind: 'invalid' };
+  if (!terrain.accepts(d.sand)) return { kind: 'invalid' };
+  if (d.desm != null) {
+    if (typeof d.desm !== 'object' || Array.isArray(d.desm)) return { kind: 'invalid' };
+    if (d.desm.kit != null && (!Number.isInteger(d.desm.kit) || d.desm.kit < 0 || d.desm.kit >= KITS.length)) return { kind: 'invalid' };
+    if (d.desm.done != null && !Array.isArray(d.desm.done)) return { kind: 'invalid' };
+  }
+  return { kind: 'ok', data: { ...d, step, bots } };
+}
+function applySave(d) {
+  if (!terrain.load(d.sand)) throw new Error('sand');
+  if (d.player) Object.assign(player, d.player);
+  state.credits = d.credits; state.step = d.step; state.bots = d.bots;
+  if (d.time != null) sky.setTime(d.time);
+  dismantle.load(d.desm);
+  rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
+}
+function keepBroken(raw) {
+  try { localStorage.setItem(BACKUP, raw); } catch {}
+  holdSave = true;
+  pendingAlert = 'Não foi possível carregar o progresso. O save original foi preservado.';
 }
 function load() {
-  try {
-    const d = JSON.parse(localStorage.getItem(KEY)); if (d?.v !== 1) return;
-    // Outro terreno (0.8.0): o jogo recomeça e o save anterior fica guardado numa cópia.
-    if (d.world !== WORLD) { localStorage.setItem(`${KEY}:mundo${d.world ?? 1}`, JSON.stringify(d)); return; }
-    terrain.load(d.sand); Object.assign(player, d.player);
-    state.credits = d.credits; state.step = d.ladder !== LADDER && d.step >= BLOWER_STEP ? d.step + 3 : d.step; state.bots = d.bots; sky.setTime(d.time); dismantle.load(d.desm);
-    rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
-  } catch {}
+  let raw;
+  try { raw = localStorage.getItem(KEY); } catch { pendingAlert = 'Não foi possível ler o save deste navegador.'; holdSave = true; return; }
+  if (!raw) return;
+  let parsed;
+  try { parsed = readSave(raw); } catch { parsed = { kind: 'invalid' }; }
+  if (parsed.kind === 'world') { try { localStorage.setItem(`${KEY}:mundo${parsed.data.world ?? 1}`, raw); } catch {} return; }
+  if (parsed.kind !== 'ok') return keepBroken(raw);
+  try { applySave(parsed.data); } catch { keepBroken(raw); }
+}
+function downloadSave(raw, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+function showSaveAlert(text) {
+  $('saveAlertText').textContent = text; $('saveAlert').hidden = false;
 }
 
 let hintTimer;
@@ -261,7 +306,7 @@ function clearInput() {
   for (const k in keys) keys[k] = false;
 }
 for (const type of ['blur','pagehide']) window.addEventListener(type, clearInput);
-document.addEventListener('visibilitychange', clearInput);
+document.addEventListener('visibilitychange', () => { clearInput(); if (document.hidden) save(); });
 for (const type of ['touchend','touchcancel']) window.addEventListener(type, ev => {
   if (!ev.touches.length) for (const [id,f] of fingers)
     if (f.type === 'touch') fingers.delete(id);
@@ -357,8 +402,27 @@ let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
   options.close(); collected=0; setMode(false); dismantle.load(); terrain.reset(); Object.assign(state, { credits: 0, step: 0, bots: 0 }); bots.setCount(0); Object.assign(player, START);
-  rig.setTool('hand'); sky.setTime(.319); revealed = robot.revealed(terrain.heightAt); hud(); save(); armed = 0; $('reset').textContent = 'Recomeçar';
+  rig.setTool('hand'); sky.setTime(.319); revealed = robot.revealed(terrain.heightAt); hud(); holdSave = false; $('saveAlert').hidden = true; save(); armed = 0; $('reset').textContent = 'Recomeçar';
 });
+$('exportSave').onclick = () => downloadSave(JSON.stringify(snapshot()), 'titan-salvage-save.json');
+$('importSaveBtn').onclick = () => $('importSave').click();
+$('importSave').onchange = async () => {
+  const file = $('importSave').files[0]; $('importSave').value = '';
+  if (!file) return;
+  try {
+    const parsed = readSave(await file.text());
+    if (parsed.kind !== 'ok') return hint('Este arquivo de save não é válido.');
+    setMode(false); applySave(parsed.data); holdSave = false; $('saveAlert').hidden = true;
+    revealed = robot.revealed(terrain.heightAt); hud(); save(); hint('Progresso importado.');
+  } catch { hint('Este arquivo de save não é válido.'); }
+};
+$('saveKeep').onclick = () => { holdSave = false; $('saveAlert').hidden = true; save(); hint('O save anterior continua guardado.'); };
+$('saveDownload').onclick = () => {
+  let raw = null;
+  try { raw = localStorage.getItem(BACKUP) || localStorage.getItem(KEY); } catch {}
+  if (raw) downloadSave(raw, 'titan-salvage-save-original.json');
+  else hint('Não foi possível baixar o save original.');
+};
 
 function resize() {
   const rotated=innerHeight>innerWidth;
@@ -393,6 +457,7 @@ function ready() {
   loading.classList.add('ready');
   setTimeout(()=>loading.remove(),500);
   if (!hintTimer) hintTimer=setTimeout(()=>$('hint').style.opacity=0,6000);
+  if (pendingAlert) { showSaveAlert(pendingAlert); pendingAlert = ''; }
 }
 
 let eye = terrain.heightAt(player.x, player.z) + 1.65, walk = 0;

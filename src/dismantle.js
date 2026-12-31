@@ -336,9 +336,10 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
     // Sem dados, volta ao robô inteiro.
     load(d) {
       if(departing){scene.remove(departing.lift);departing=null;}
-      kit = d?.kit || 0; leaving = null; trophies.clear();
+      kit = Math.min(KITS.length - 1, Math.max(0, d?.kit || 0)); leaving = null; trophies.clear();
+      const done = Array.isArray(d?.done) ? d.done : [];
       for (const f of fasteners) {
-        f.done = !!d?.done.includes(f.id); f.p = 0; f.body.position.set(0, 0, 0); f.body.scale.set(1, 1, 1);
+        f.done = done.includes(f.id); f.p = 0; f.body.position.set(0, 0, 0); f.body.scale.set(1, 1, 1);
         f.halves?.forEach(m => m.position.copy(m.userData.home));
         if (f.stage > 3 && f.body.children[1] && STAGES[f.stage].type === 'weld') f.body.children[1].scale.x = 1;
       }
