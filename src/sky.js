@@ -59,7 +59,7 @@ void main(){
   // Uma única luz com sombra: é o sol de dia e a lua à noite.
   const light = new THREE.DirectionalLight();
   light.castShadow = true; light.shadow.mapSize.setScalar(shadowSize);
-  Object.assign(light.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 5, far: 90 });
+  Object.assign(light.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 2, far: 140 });
   light.shadow.bias = -.0005; light.shadow.normalBias = .04;
   scene.add(light);
   const sunLow = new THREE.Color('#ff8b45'), sunHigh = new THREE.Color('#ffe0b0'), moonColor = new THREE.Color('#7eacff');
@@ -67,7 +67,7 @@ void main(){
 
   const center = new THREE.Vector3(); scene.add(light.target);
   // A área de sombra acompanha o jogador (o robô é maior que ela).
-  function follow(x, z) { center.set(x, 0, z - 4); light.target.position.copy(center); apply(); }
+  function follow(x, z, y = 0) { center.set(x, y, z - 4); light.target.position.copy(center); apply(); }
   let time = .319; // 0 = meia-noite, .5 = meio-dia
   function apply() {
     const a = (time - .25) * Math.PI * 2;

@@ -1,14 +1,17 @@
 // Estado e malha da areia: um campo de alturas editável.
 import * as THREE from 'three';
-export const SIZE = 48, N = 256, CELL = SIZE / N, FLOOR = -4;
+export const SIZE = 64, N = 256, CELL = SIZE / N, FLOOR = -42;
 const V = N + 1, HALF = SIZE / 2;
+// Ponta do dedo erguido: primeira pista na superfície.
+export const FINGER = { x: 6.15, z: 2.25 };
+export const ELEVATOR = { x: 16.4, z: 7.2 };
 
 export const noise = (x, z) => Math.sin(x * .7 + z * .33) * Math.cos(z * .55 - x * .21) + .5 * Math.sin(x * 1.9 - z * 1.3);
-// Uma grande duna cobre o robô. Sobre a cabeça há uma baixada, por onde a ponta da crista aparece.
+// Uma grande duna cobre o Titã em pé. Sobre o dedo há uma baixada rasa, por onde só a ponta aparece.
 export const DUNE = 9;
-const baseHeight = (x, z) => {
+export const baseHeight = (x, z) => {
   const e = Math.max(0, HALF - Math.max(Math.abs(x), Math.abs(z)));
-  const hollow = 6.6 * Math.exp(-(x * x + (z - 10) * (z - 10)) / 25);
+  const hollow = 1.15 * Math.exp(-((x - FINGER.x) ** 2 + (z - FINGER.z) ** 2) / 3.4);
   return Math.max(0, DUNE * Math.min(1, e / 10) - hollow) + noise(x, z) * .06 * Math.min(1, e / 3);
 };
 
@@ -83,7 +86,7 @@ export function createTerrain(scene) {
     let y = rise * (3.5 + 3 * Math.sin(x * .06 + 2 * Math.sin(z * .03)) + 2 * Math.cos(z * .08 - x * .02));
     // Chão plano em volta da oficina.
     if (z > 22) y *= Math.min(1, Math.hypot(Math.max(0, Math.abs(x) - 24), Math.max(0, z - 40)) / 14);
-    if (out < -.1) y = -6; // por baixo da área de escavação; na borda, os dois se encontram em y = 0
+    if (out < -.1) y = FLOOR - 2; // por baixo da mina; na borda, os dois se encontram em y = 0
     fp.setY(i, y);
     tmp.copy(dry).multiplyScalar(1 + .04 * noise(x * .2, z * .2)); fc.push(tmp.r, tmp.g, tmp.b);
   }
@@ -109,7 +112,7 @@ export function createTerrain(scene) {
   const xOf = i => -HALF + i * CELL;
   function paint(k, x, z) {
     mark(k % V, (k / V) | 0);
-    const depth = Math.min(1, Math.max(0, (baseHeight(x, z) - h[k]) / 5));
+    const depth = Math.min(1, Math.max(0, (baseHeight(x, z) - h[k]) / 16));
     tmp.copy(dry).lerp(damp, depth).multiplyScalar(1 + .05 * noise(x * 3, z * 3 + h[k] * 9));
     col.setXYZ(k, tmp.r, tmp.g, tmp.b);
     pos.setY(k, h[k]);
@@ -239,7 +242,7 @@ export function createTerrain(scene) {
   }
 
   // Interseção raio x campo de alturas.
-  function raycast(ray, max = 12) {
+  function raycast(ray, max = 80) {
     const p = new THREE.Vector3();
     let prev = 0;
     for (let t = .2; t < max; t += .08) {
@@ -255,7 +258,8 @@ export function createTerrain(scene) {
   }
 
   function serialize() {
-    const u = new Uint8Array(Int16Array.from(h, v => Math.round(v * 1000)).buffer);
+    // 32 bits em milímetros: a mina passa de 32,7 m e o Int16 antigo não cabe.
+    const u = new Uint8Array(Int32Array.from(h, v => Math.round(v * 1000)).buffer);
     let out = '';
     for (let i = 0; i < u.length; i += 8192) out += String.fromCharCode(...u.subarray(i, i + 8192));
     return btoa(out);
@@ -266,8 +270,8 @@ export function createTerrain(scene) {
     try {
       const raw = atob(s), u = new Uint8Array(raw.length);
       for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
-      if (u.byteLength !== h.length * 2) return null;
-      return new Int16Array(u.buffer);
+      if (u.byteLength !== h.length * 4) return null;
+      return new Int32Array(u.buffer);
     } catch { return null; }
   }
   function load(s) {
@@ -281,13 +285,24 @@ export function createTerrain(scene) {
 
   reset();
   // Só para o link de teste: tira a areia de cima do robô inteiro.
+  function aimClue(x, z) {
+    FINGER.x = x; FINGER.z = z;
+    reset();
+  }
   function expose() {
     clearSlide();
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const x = xOf(i), z = xOf(j), t = Math.min(1, Math.max(0, (HALF - Math.max(Math.abs(x), Math.abs(z)) - 3) / 3.5));
-      h[j * V + i] = baseHeight(x, z) * (1 - t) - 3.55 * t;
+      h[j * V + i] = baseHeight(x, z) * (1 - t) + (FLOOR + .45) * t;
     }
     refreshAll();
   }
-  return { get settling() { return active.length>0; }, expose, blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load, accepts: s => !!decode(s) };
+  function lowestNear(x, z, r = 7) {
+    let y = Infinity;
+    const R = Math.ceil(r / CELL), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
+    for (let j = Math.max(0, cj - R); j <= Math.min(N, cj + R); j++)
+      for (let i = Math.max(0, ci - R); i <= Math.min(N, ci + R); i++) y = Math.min(y, h[j * V + i]);
+    return y;
+  }
+  return { get settling() { return active.length>0; }, expose, aimClue, blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load, accepts: s => !!decode(s), lowestNear, baseHeight };
 }

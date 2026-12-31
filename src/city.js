@@ -49,16 +49,18 @@ function backpack(chest) {
   const armor=new THREE.MeshStandardMaterial({color:'#487285',metalness:.66,roughness:.38});
   const energy=new THREE.MeshBasicMaterial({color:'#54faff'});
   const copper=new THREE.MeshStandardMaterial({color:'#ee7739',metalness:.34});
+  const box=new THREE.Box3().setFromObject(chest), c=box.getCenter(new THREE.Vector3());
+  const back=box.min.z-.2;
   function attach(geo,mat,x,y,z) {
     const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);chest.add(m);return m;
   }
   for(const side of [-1,1]){
-    attach(new THREE.BoxGeometry(1.4,.7,3.4),armor,side*2,-4,5);
-    for(let i=0;i<4;i++)attach(new THREE.BoxGeometry(.93,.16,.14),i===0?energy:copper,side*2,-4.37,6-i*.58);
+    attach(new THREE.BoxGeometry(1.4,3.4,.7),armor,c.x+side*2,c.y,back);
+    for(let i=0;i<4;i++)attach(new THREE.BoxGeometry(.93,.14,.16),i===0?energy:copper,c.x+side*2,c.y+1.2-i*.58,back-.2);
   }
-  attach(new THREE.CylinderGeometry(1.32,1.32,.44,12),armor,0,-4,5);
-  for(const r of [.54,1])attach(new THREE.TorusGeometry(r,.11,8,32),energy,0,-4.26,5).rotation.x=Math.PI/2;
-  attach(new THREE.CylinderGeometry(.31,.31,.14,8),copper,0,-4.29,5);
+  attach(new THREE.CylinderGeometry(1.32,1.32,.44,12),armor,c.x,c.y,back).rotation.x=Math.PI/2;
+  for(const r of [.54,1])attach(new THREE.TorusGeometry(r,.11,8,32),energy,c.x,c.y,back-.22);
+  attach(new THREE.CylinderGeometry(.31,.31,.14,8),copper,c.x,c.y,back-.28).rotation.x=Math.PI/2;
 }
 
 export function createCity(renderer, environment, parts, sound, onLeave) {
@@ -134,28 +136,39 @@ export function createCity(renderer, environment, parts, sound, onLeave) {
     skyline.setMatrixAt(i,aux.makeScale(8+Math.random()*14,h,13).setPosition(r*Math.cos(a),h/2,r*Math.sin(a)));
   }
 
-  // Gigante: cópia das peças, de pé, com braços e pernas articulados.
+  // Gigante: cópia das peças já em pé, com braços e pernas articulados.
   const titan = new THREE.Group(), body = new THREE.Group(); scene.add(titan); titan.add(body);
-  body.rotation.x = -Math.PI / 2; body.position.set(0, 17.8, -3);
+  body.rotation.y = Math.PI;
   const limbs = {}, flying = [];
   function pivot(name, at) {
     const p = new THREE.Group(), inner = new THREE.Group(); p.position.copy(at); inner.position.copy(at).negate(); p.add(inner); body.add(p);
     limbs[name] = p; return inner;
   }
   const holders = {};
-  for (const [s, lado] of [[-1, 'esquerdo'], [1, 'direito']]) {
-    const leg = pivot('leg' + s, V(s * 2, -3, -3)), arm = pivot('arm' + s, V(s * 5.3, -2.75, 6));
-    for (const n of ['coxa', 'perna', 'pé']) holders[`${n} ${lado}`] = leg;
-    for (const n of ['braço', 'antebraço', 'mão']) holders[`${n} ${lado}`] = arm;
-  }
   let built = false;
+  function jointAt(part, fallback) {
+    if (!part || !part.children.length) return fallback;
+    const box = new THREE.Box3().setFromObject(part);
+    return box.isEmpty() ? fallback : new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
+  }
   function build() {
     if (built) return; built = true;
+    const by = n => parts.find(p => p.name === n);
+    for (const [s, lado] of [[-1, 'esquerdo'], [1, 'direito']]) {
+      const thigh = by('coxa ' + lado), arm = by('braço ' + lado);
+      const leg = pivot('leg' + s, jointAt(thigh, V(s * 1.85, -17.7, .15)));
+      const armP = pivot('arm' + s, jointAt(arm, V(s * 5.15, -7.55, .55)));
+      holders['coxa ' + lado] = holders['perna ' + lado] = holders['pé ' + lado] = leg;
+      holders['braço ' + lado] = holders['antebraço ' + lado] = holders['mão ' + lado] = armP;
+    }
     for (const part of parts) {
       const c = part.clone(); if(part.name==="peito")backpack(c); c.visible = true; (holders[part.name] || body).add(c);
       const home = c.position.clone(), a = flying.length * 2.4;
       flying.push({ c, home, from: home.clone().add(V(Math.cos(a) * 45, 20 + (flying.length % 5) * 8, Math.sin(a) * 30)), landed: false });
     }
+    body.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(body);
+    if (!box.isEmpty()) body.position.y -= box.min.y;
   }
 
   // Raio do reator.
@@ -250,7 +263,7 @@ export function createCity(renderer, environment, parts, sound, onLeave) {
         lift = Math.sin(Math.min(1, k) * Math.PI) * 14; crouch = Math.sin(Math.min(1, k) * Math.PI);
         if (k >= 1) { wave=0;burst.position.set(pos.x,.2,pos.z); around(pos.x, pos.z, 24); sound.boom(1); shake = 2; for (let i = 0; i < 12; i++) puff(pos.x + Math.cos(i / 2) * 14, 1, pos.z + Math.sin(i / 2) * 14, 7); act = null; }
       } else {
-        beam.visible = act.t > .35; beam.position.set(pos.x + d.x * 3, 23 + lift, pos.z + d.z * 3); beam.rotation.set(-.2, yaw, 0, 'YXZ');
+        beam.visible = act.t > .35; beam.position.set(pos.x + d.x * 3, 18 + lift, pos.z + d.z * 3); beam.rotation.set(-.2, yaw, 0, 'YXZ');
         beam.scale.x = beam.scale.y = 1 + Math.sin(clock * 50) * .15;
         if (act.t > .35) for (const b of buildings) {
           const rx = b.m.position.x - pos.x, rz = b.m.position.z - pos.z, along = rx * d.x + rz * d.z;
@@ -290,8 +303,8 @@ export function createCity(renderer, environment, parts, sound, onLeave) {
     const d = ahead(), j = () => (Math.random() - .5) * shake;
     if (intro > 0) { const a = -.7 + (ASSEMBLY - intro) * .12; camera.position.set(Math.sin(a) * 46, 30, -Math.cos(a) * 46); }
     // um pouco para o lado, para o gigante não tampar o que está à frente
-    else camera.position.set(pos.x - d.x * 34 - d.z * 9 + j(), 37 + lift * .5 + j(), pos.z - d.z * 34 + d.x * 9 + j());
-    camera.lookAt(pos.x + d.x * 10, 16 + lift * .5, pos.z + d.z * 10);
+    else camera.position.set(pos.x - d.x * 38 - d.z * 9 + j(), 28 + lift * .5 + j(), pos.z - d.z * 38 + d.x * 9 + j());
+    camera.lookAt(pos.x + d.x * 10, 18 + lift * .5, pos.z + d.z * 10);
     dome.position.copy(camera.position);renderer.render(scene, camera);
   }
 

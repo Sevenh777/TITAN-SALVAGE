@@ -10,16 +10,12 @@ export const KITS = [
   { name: 'Serra', price: 1400 },
   { name: 'Maçarico de plasma', price: 9000 },
 ];
-// Cabeça: "at" são as fixações em coordenadas da cabeça.
+// Cabeça: as fixações saem da malha da peça, para o modelo poder ser trocado.
 const HEAD = [
-  { piece: 'viseira', label: 'Viseira', what: 'Parafuso', kit: 0, time: 2.2, reward: 600, type: 'screw',
-    at: [[-.82, 1.25, .66], [.82, 1.25, .66], [-.82, 1.25, 1.18], [.82, 1.25, 1.18]] },
-  { piece: 'laterais', label: 'Laterais', what: 'Porca', kit: 1, time: 1.4, reward: 1000, type: 'bolt',
-    at: [-1.26, 1.26].flatMap(x => [-.5, -.1, .3].map(z => [x, 1.12, z])) },
-  { piece: 'crista', label: 'Crista', what: 'Rebite', kit: 2, time: 1.9, reward: 1500, type: 'rivet',
-    at: [[-.98, 1.36, .42], [.98, 1.36, .42], [-.98, 1.36, -.86], [.98, 1.36, -.86]] },
-  { piece: 'núcleo da cabeça', label: 'Cabeça', what: 'Cabo', kit: 3, time: 2.8, reward: 3000, type: 'cable',
-    at: [[-.65, .95, -1.72], [0, 1.02, -1.78], [.65, .95, -1.72]] },
+  { piece: 'viseira', label: 'Viseira', what: 'Parafuso', kit: 0, time: 2.2, reward: 600, type: 'screw', n: 4 },
+  { piece: 'laterais', label: 'Laterais', what: 'Porca', kit: 1, time: 1.4, reward: 1000, type: 'bolt', n: 6 },
+  { piece: 'crista', label: 'Crista', what: 'Rebite', kit: 2, time: 1.9, reward: 1500, type: 'rivet', n: 4 },
+  { piece: 'núcleo da cabeça', label: 'Cabeça', what: 'Cabo', kit: 3, time: 2.8, reward: 3000, type: 'cable', n: 3 },
 ];
 
 // Resto do robô, na ordem de desmonte: [peça, nome, camadas de ferramenta, fixações por camada].
@@ -35,16 +31,29 @@ const KIND = [
 ];
 const PAY = [90, 140, 220, 330, 520]; // por fixação
 
-// Escolhe pontos bem espalhados na face de cima da peça, onde dá para mirar.
+// Escolhe pontos espalhados nas faces acessíveis da peça, de cima e dos lados.
 function surfaces(piece, standing) {
-  const box = new THREE.Box3().setFromObject(piece), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), found = [];
-  for (let i = 0; i < 26; i++) for (let j = 0; j < 26; j++) {
-    ray.set(new THREE.Vector3(box.min.x + (box.max.x - box.min.x) * (i + .5) / 26, 8, box.min.z + (box.max.z - box.min.z) * (j + .5) / 26), down);
-    const hit = ray.intersectObjects(standing, true)[0];
-    if (hit && hit.object.parent === piece && hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y > .8) found.push(hit.point);
+  const box = new THREE.Box3().setFromObject(piece), ray = new THREE.Raycaster(), found = [];
+  if (box.isEmpty()) return found;
+  const size = box.getSize(new THREE.Vector3()), dirs = [
+    [new THREE.Vector3(0, -1, 0), 'y', 'xz'],
+    [new THREE.Vector3(0, 0, -1), 'z', 'xy'],
+    [new THREE.Vector3(0, 0, 1), 'z', 'xy'],
+    [new THREE.Vector3(-1, 0, 0), 'x', 'yz'],
+    [new THREE.Vector3(1, 0, 0), 'x', 'yz'],
+  ];
+  for (const [dir, axis] of dirs) {
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+      const u = (i + .5) / 12, v = (j + .5) / 12, o = box.getCenter(new THREE.Vector3());
+      if (axis === 'y') { o.x = box.min.x + size.x * u; o.z = box.min.z + size.z * v; o.y = dir.y < 0 ? box.max.y + 2 : box.min.y - 2; }
+      else if (axis === 'z') { o.x = box.min.x + size.x * u; o.y = box.min.y + size.y * v; o.z = dir.z < 0 ? box.max.z + 2 : box.min.z - 2; }
+      else { o.z = box.min.z + size.z * u; o.y = box.min.y + size.y * v; o.x = dir.x < 0 ? box.max.x + 2 : box.min.x - 2; }
+      ray.set(o, dir);
+      const hit = ray.intersectObjects(standing, true)[0];
+      if (hit && (hit.object.parent === piece || hit.object === piece)) found.push(hit.point);
+    }
   }
-  const top = Math.max(...found.map(p => p.y));
-  return found.filter(p => p.y > top - 1.3);
+  return found;
 }
 function spots(candidates, count, used) {
   const top = Math.max(...candidates.map(p => p.y)), high = candidates.slice(), picked = [];
@@ -73,15 +82,20 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
   // Etapas e fixações. As quatro primeiras são a cabeça (mantêm os ids dos saves antigos).
   const byName = name => robot.parts.find(p => p.name === name);
   robot.parts.forEach(p => p.updateMatrixWorld(true));
-  const STAGES = HEAD.map(s => {
-    const piece = byName(s.piece);
-    return { ...s, spots: s.at.map(v => ({ at: piece.localToWorld(new THREE.Vector3(...v)), turn: piece.quaternion })) };
-  });
+  const standingAll = robot.parts.filter(p => p.children.length);
+  const STAGES = [];
+  for (const s of HEAD) {
+    const piece = byName(s.piece), candidates = surfaces(piece, standingAll);
+    const at = spots(candidates.length ? candidates : [new THREE.Box3().setFromObject(piece).getCenter(new THREE.Vector3())], s.n, []);
+    STAGES.push({ ...s, spots: at.map(v => ({ at: v, turn: new THREE.Quaternion() })) });
+  }
   const standing = robot.parts.filter(p => !HEAD.some(s => s.piece === p.name));
   for (const [name, label, kits, n] of BODY) {
-    const piece = byName(name), used = [], candidates = surfaces(piece,standing);
+    const piece = byName(name), used = [];
+    const host = piece.children.length ? piece : (byName('peito') || byName('quadril'));
+    const candidates = surfaces(host, standing);
     for (const k of kits) {
-      const at = spots(candidates, n, used); used.push(...at);
+      const at = spots(candidates.length ? candidates : [new THREE.Box3().setFromObject(host).getCenter(new THREE.Vector3())], n, used); used.push(...at);
       STAGES.push({ piece: name, label, kit: k, ...KIND[k], reward: at.length * PAY[k], spots: at.map(v => ({ at: v, turn: new THREE.Quaternion() })) });
     }
     standing.splice(standing.indexOf(piece), 1);
@@ -194,6 +208,7 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
 
   // Peça guardada: uma cópia pequena fica exposta nos dois lados da oficina.
   function trophy(piece) {
+    if (!piece.children.length) return;
     const k = order.indexOf(piece), i = k % 12, copy = piece.clone(); copy.visible = true; copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0); copy.scale.setScalar(.34);
     const box3 = new THREE.Box3().setFromObject(copy), c = box3.getCenter(new THREE.Vector3());
     copy.position.set(WORKSHOP.x + (k < 12 ? -1 : 1) * (6 + (i % 4) * 3.3) - c.x, .08 - box3.min.y, 25 + (i >> 2) * 4 - c.z);
@@ -214,7 +229,7 @@ export function createDismantle(scene, camera, { terrain, robot, sound, hint, on
       const lift=new THREE.Group();lift.position.copy(center);copy.position.sub(center);
       lift.add(copy);scene.add(lift);departing={lift,center,t:0};
     }
-    if (gone(n)) { pieces[n].visible = false; robot.retop(areas[n]); trophy(pieces[n]); }
+    if (gone(n)) { pieces[n].visible = false; if (!areas[n].isEmpty()) robot.retop(areas[n]); trophy(pieces[n]); }
     if (!silent) { sound.clank(); onPiece(STAGES[n], gone(n)); }
   }
   function release(f) {
