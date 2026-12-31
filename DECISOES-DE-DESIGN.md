@@ -4,7 +4,7 @@ Registro interno das decisões conversadas com Pedro Henrique (Seti). A intenç�
 
 ## 2026-12-30 — Retorno à escavação vertical
 
-**Estado:** direção aprovada em conversa; implementação futura, não realizada neste registro. Base oficial consultada: 0.16.0.
+**Estado:** direção aprovada em conversa. Implementação proposta na 0.18.0, ainda sem mescla na main. Base oficial consultada: 0.16.0.
 
 ### Decisões
 - Manter o Titã **em pé, numa pose dinâmica de batalha**, não rigidamente apontando para cima. O modelo definitivo poderá ser elaborado no Blender.

@@ -1,8 +1,9 @@
 import { reflections } from './detail.js';
 import { horizon } from './horizon.js';
 import * as THREE from 'three';
-import { createTerrain } from './terrain.js';
+import { createTerrain, FINGER } from './terrain.js';
 import { createRobot } from './robot.js';
+import { createElevator } from './elevator.js';
 import { createSound } from './audio.js';
 import { createParticles } from './effects.js';
 import { createRig, TOOLS } from './tools.js';
@@ -11,8 +12,12 @@ import { createBots, MAX_BOTS } from './bots.js';
 import { createWorkshop, WORKSHOP } from './workshop.js';
 import { createDismantle, KITS } from './dismantle.js';
 import { createCity } from './city.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.17.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
+const VERSION = '0.18.0', TEST = window.TITAN_TESTE, KEY = TEST ? `titan-salvage:teste-${TEST}` : 'titan-salvage:p01';
 // Escada de compras. Cada preço é o que a ferramenta anterior junta no tempo pensado para aquela etapa.
 const step = (tool, lv, price) => ({ tool, lv, price });
 const STEPS = [step('hand', 1, 0), step('hand', 2, 60),
@@ -30,20 +35,27 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, .05, 800);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), coarse ? .22 : .34, .42, .82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
 const sky = createSky(scene, { shadowSize: coarse ? 1024 : 2048 });
 // Reflexo simples do céu para o metal.
 scene.environment = reflections();
 
 const terrain = createTerrain(scene);
 const landscape = horizon(scene,terrain);
-const robot = createRobot(scene);
+const robot = await createRobot(scene);
+if (robot.tip) terrain.aimClue(robot.tip.x, robot.tip.z);
+const elevator = createElevator(scene, terrain);
 const workshop=createWorkshop(scene);
 const particles = createParticles(scene, terrain.heightAt, terrain.colorAt);
 const sound = createSound();
@@ -64,10 +76,17 @@ const glyphs = {
   kit:'M13 8a6 6 0 0 1 7-6l-4 4 3 3 4-4a6 6 0 0 1-8 7L6 21a2.5 2.5 0 0 1-4-4Z'
 };
 
-const START = { x: 0, z: 18.55, yaw: 0, pitch: -.24 }, WORLD = 3; // versão do terreno salvo
+const START = { x: FINGER.x, z: FINGER.z + 7.3, yaw: 0, pitch: -.28 }, WORLD = 4; // versão do terreno salvo
 const player = { ...START };
 const state = { credits: 0, step: 0, bots: 0 };
 let kickAmount = 0, revealed = 0, collected = 0;
+const found = new Set();
+function noteDiscoveries() {
+  for (const text of robot.discoveries(terrain.heightAt)) {
+    if (found.has(text)) continue;
+    found.add(text); hint(text);
+  }
+}
 function showGain() {
   if(collected >= 1 && !sound.gentle) {
     const el=$('gain');
@@ -87,7 +106,7 @@ const rig = createRig(scene, camera, {
     state.credits += gain;
     hud();
   },
-  onDone: () => { showGain(); revealed = robot.revealed(terrain.heightAt); hud(); save(); },
+  onDone: () => { showGain(); revealed = robot.revealed(terrain.heightAt); hud(); noteDiscoveries(); save(); },
 });
 let botDug = false;
 const bots = createBots(scene, { terrain, robot, particles, onRemoved: v => { if (v > 0) { state.credits += v * 10; botDug = true; hud(); } } });
@@ -170,7 +189,6 @@ function save() {
 function readSave(raw) {
   const d = JSON.parse(raw); if (d?.v !== 1) return { kind: 'invalid' };
   // Outro terreno (0.8.0): o jogo recomeça e o save anterior fica guardado numa cópia.
-  if (d.world !== WORLD) return { kind: 'world', data: d };
   const step = d.ladder !== LADDER && d.step >= BLOWER_STEP ? d.step + 3 : d.step;
   const bots = Math.min(MAX_BOTS, d.bots ?? 0);
   if (!Number.isFinite(d.credits) || d.credits < 0) return { kind: 'invalid' };
@@ -178,12 +196,15 @@ function readSave(raw) {
   if (!Number.isInteger(d.bots ?? 0) || (d.bots ?? 0) < 0) return { kind: 'invalid' };
   if (d.player != null && !['x', 'z', 'yaw', 'pitch'].every(k => Number.isFinite(d.player[k]))) return { kind: 'invalid' };
   if (d.time != null && !Number.isFinite(d.time)) return { kind: 'invalid' };
-  if (!terrain.accepts(d.sand)) return { kind: 'invalid' };
   if (d.desm != null) {
     if (typeof d.desm !== 'object' || Array.isArray(d.desm)) return { kind: 'invalid' };
     if (d.desm.kit != null && (!Number.isInteger(d.desm.kit) || d.desm.kit < 0 || d.desm.kit >= KITS.length)) return { kind: 'invalid' };
     if (d.desm.done != null && !Array.isArray(d.desm.done)) return { kind: 'invalid' };
   }
+  // Titã deitado (mundo 3): a mina muda, mas créditos, ferramentas e desmontagem seguem.
+  if (d.world === 3) return { kind: 'migrate', data: { ...d, step, bots } };
+  if (d.world !== WORLD) return { kind: 'world', data: d };
+  if (!terrain.accepts(d.sand)) return { kind: 'invalid' };
   return { kind: 'ok', data: { ...d, step, bots } };
 }
 function applySave(d) {
@@ -192,6 +213,16 @@ function applySave(d) {
   state.credits = d.credits; state.step = d.step; state.bots = d.bots;
   if (d.time != null) sky.setTime(d.time);
   dismantle.load(d.desm);
+  rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
+}
+function applyMigrated(d) {
+  terrain.reset();
+  Object.assign(player, START);
+  state.credits = d.credits; state.step = d.step; state.bots = d.bots;
+  if (d.time != null) sky.setTime(d.time);
+  dismantle.load(d.desm);
+  // Quem já tinha aberto a desmontagem continua no ato seguinte, com o Titã à vista.
+  if (d.desm && ((d.desm.done && d.desm.done.length) || d.desm.kit)) terrain.expose();
   rig.setTool(STEPS[state.step].tool, STEPS[state.step].lv); bots.setCount(state.bots);
 }
 function keepBroken(raw) {
@@ -206,6 +237,15 @@ function load() {
   let parsed;
   try { parsed = readSave(raw); } catch { parsed = { kind: 'invalid' }; }
   if (parsed.kind === 'world') { try { localStorage.setItem(`${KEY}:mundo${parsed.data.world ?? 1}`, raw); } catch {} return; }
+  if (parsed.kind === 'migrate') {
+    try { localStorage.setItem(BACKUP, raw); localStorage.setItem(`${KEY}:mundo3`, raw); } catch {}
+    try {
+      applyMigrated(parsed.data);
+      holdSave = true;
+      pendingAlert = 'O deserto foi refeito com o Titã em pé. Créditos e ferramentas foram mantidos. O save anterior ficou guardado.';
+    } catch { keepBroken(raw); }
+    return;
+  }
   if (parsed.kind !== 'ok') return keepBroken(raw);
   try { applySave(parsed.data); } catch { keepBroken(raw); }
 }
@@ -242,6 +282,7 @@ function digAt(cx, cy) {
   if (rig.busy) return;
   ray.setFromCamera(new THREE.Vector2(cx / viewport.width * 2 - 1, 1 - cy / viewport.height * 2), camera);
   const sandHit = terrain.raycast(ray.ray), metalHit = robot.raycast(ray.ray);
+  if (elevator.near(player.x, player.z) && elevator.label(player)) { elevator.use(player); hint(elevator.label(player) || 'Elevador'); return; }
   if (metalHit && (!sandHit || metalHit.distance < sandHit.distance)) {
     if (performance.now() - lastClank > 700) { lastClank = performance.now(); sound.clank(); hint('Metal! Cave a areia em volta.'); }
     return;
@@ -396,13 +437,14 @@ function purchase(id) {
   hud(); save(); sound.release(1);
   hint('✓ '+item.name+' · −'+item.price.toLocaleString('pt-BR')+' CR');
 }
+$('lift').addEventListener('click', () => { if (elevator.use(player)) hint('Elevador'); });
 $('mode').addEventListener('click', () => { setMode(!dismantling); hint(dismantling ? 'Mire num ponto azul e segure' : 'Ferramenta de escavar de volta'); });
 $('final').addEventListener('click', () => goCity(true));
 let armed = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - armed > 3000) { armed = Date.now(); $('reset').textContent = 'Toque de novo para apagar'; setTimeout(() => $('reset').textContent = 'Recomeçar', 3000); return; }
   options.close(); collected=0; setMode(false); dismantle.load(); terrain.reset(); Object.assign(state, { credits: 0, step: 0, bots: 0 }); bots.setCount(0); Object.assign(player, START);
-  rig.setTool('hand'); sky.setTime(.319); revealed = robot.revealed(terrain.heightAt); hud(); holdSave = false; $('saveAlert').hidden = true; save(); armed = 0; $('reset').textContent = 'Recomeçar';
+  rig.setTool('hand'); sky.setTime(.319); revealed = robot.revealed(terrain.heightAt); found.clear(); hud(); noteDiscoveries(); holdSave = false; $('saveAlert').hidden = true; save(); armed = 0; $('reset').textContent = 'Recomeçar';
 });
 $('exportSave').onclick = () => downloadSave(JSON.stringify(snapshot()), 'titan-salvage-save.json');
 $('importSaveBtn').onclick = () => $('importSave').click();
@@ -410,7 +452,15 @@ $('importSave').onchange = async () => {
   const file = $('importSave').files[0]; $('importSave').value = '';
   if (!file) return;
   try {
-    const parsed = readSave(await file.text());
+    const raw = await file.text();
+    const parsed = readSave(raw);
+    if (parsed.kind === 'migrate') {
+      try { localStorage.setItem(BACKUP, raw); localStorage.setItem(`${KEY}:mundo3`, raw); } catch {}
+      setMode(false); applyMigrated(parsed.data); holdSave = true;
+      showSaveAlert('Save antigo com o Titã deitado. Créditos e ferramentas foram mantidos. O arquivo original pode ser baixado.');
+      revealed = robot.revealed(terrain.heightAt); hud(); hint('Progresso antigo adaptado.');
+      return;
+    }
     if (parsed.kind !== 'ok') return hint('Este arquivo de save não é válido.');
     setMode(false); applySave(parsed.data); holdSave = false; $('saveAlert').hidden = true;
     revealed = robot.revealed(terrain.heightAt); hud(); save(); hint('Progresso importado.');
@@ -431,6 +481,7 @@ function resize() {
   viewport.width=Math.max(innerWidth,innerHeight);
   viewport.height=Math.min(innerWidth,innerHeight);
   renderer.setSize(viewport.width,viewport.height);
+  composer.setSize(viewport.width,viewport.height);
   camera.aspect=viewport.width/viewport.height;
   camera.fov=76; camera.updateProjectionMatrix();
   city.resize(camera.aspect);
@@ -445,11 +496,12 @@ if (coarse && screen.orientation?.lock) {
 }
 
 // Link de teste: começa direto numa ferramenta, com save separado do jogo.
-if (TEST && STEPS.some(s => s.tool === TEST)) { state.step = STEPS.findIndex(s => s.tool === TEST); rig.setTool(TEST, 1); Object.assign(player, { x: 0, z: 18, yaw: 0, pitch: -.5 }); }
-if (TEST === 'desmonte') { terrain.expose(); Object.assign(player, { x: .5, z: 13.1, yaw: .2, pitch: -.6 }); }
+if (TEST && STEPS.some(s => s.tool === TEST)) { state.step = STEPS.findIndex(s => s.tool === TEST); rig.setTool(TEST, 1); Object.assign(player, { x: FINGER.x, z: 8.4, yaw: 0, pitch: -.45 }); }
+if (TEST === 'desmonte') { terrain.expose(); Object.assign(player, { x: .4, z: 5.4, yaw: 0, pitch: -.15 }); }
+if (TEST === 'revelado') { terrain.expose(); Object.assign(player, { x: 11, z: 14, yaw: -.4, pitch: -.18 }); }
 load();
 revealed = robot.revealed(terrain.heightAt);
-hud(); if (TEST === 'final') goCity(true);
+hud(); noteDiscoveries(); if (TEST === 'final') goCity(true);
 if (TEST === 'desmonte') { setMode(true); hint('Mire num ponto azul e segure · a oficina fica atrás da cabeça'); }
 function ready() {
   const loading=$('loading');
@@ -475,22 +527,29 @@ function frame(dt) {
     const ms = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
     return city.update(dt, mf, ms);
   }
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
-  const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+  const riding = elevator.update(dt, player);
+  const f = riding ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
+  const s = riding ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
   const speed = 3.2 * dt / Math.max(1, Math.hypot(f, s));
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  player.x = Math.min(22, Math.max(-22, player.x + (-sin * f + cos * s) * speed));
-  player.z = Math.min(36, Math.max(-22, player.z + (-cos * f - sin * s) * speed));
+  const feet = terrain.heightAt(player.x, player.z);
+  const nx = Math.min(30, Math.max(-30, player.x + (-sin * f + cos * s) * speed));
+  const nz = Math.min(40, Math.max(-30, player.z + (-cos * f - sin * s) * speed));
+  if (!robot.blocked(nx, player.z, feet)) player.x = nx;
+  if (!robot.blocked(player.x, nz, feet)) player.z = nz;
   const floor=workshop.walk(player);
   workshop.update(player,dt);
   if (f || s) walk += dt * 9;
   const sand = terrain.heightAt(player.x, player.z), steel = robot.topAt(player.x, player.z);
-  let ground = Math.max(sand, steel, floor);
-  sound.walk(dt, !!(f || s), steel > sand);
+  let ground = sand;
+  if (steel > sand && steel <= Math.max(sand, feet) + 1.2) ground = steel;
+  if (floor) ground = Math.max(ground, floor);
+  sound.walk(dt, !!(f || s), steel > sand && steel <= sand + 1.2);
   // Na desmontagem, um andaime imaginário põe a visão acima da peça da vez.
   const t = dismantling && dismantle.nearest(player.x, player.z);
   if (t && t.distance < 3.5) ground = Math.max(ground, t.pos.y - .1);
-  eye += (ground + 1.65 - eye) * Math.min(1, dt * 8);
+  if (player.rideY != null) eye = player.rideY;
+  else eye += (ground + 1.65 - eye) * Math.min(1, dt * 8);
   kickAmount = sound.gentle ? 0 : kickAmount * Math.exp(-dt * 9);
   camera.position.set(player.x, eye + (sound.gentle ? 0 : Math.sin(walk) * .025) - kickAmount * .035, player.z);
   camera.rotation.set(player.pitch - kickAmount * .012, player.yaw, 0);
@@ -504,20 +563,23 @@ function frame(dt) {
     if (held && TOOLS[rig.tool].hold) { held.digging = true; digAim(); }
     if (keys.Space) digAim();
   }
-  landscape(sound.gentle ? 0 : dt); robot.signal(dt, terrain.heightAt); sky.update(dt); sky.follow(player.x, player.z); particles.tint(sky.daylight);
+  landscape(sound.gentle ? 0 : dt); robot.signal(dt, terrain.heightAt); sky.update(dt); sky.follow(player.x, player.z, Math.max(0, eye - 1.65)); particles.tint(sky.daylight);
+  const lift = elevator.label(player);
+  $('lift').hidden = !lift || dismantling || city.active;
+  if (lift && $('lift').textContent !== (elevator.near(player.x, player.z) ? 'Elevador' : 'Subir')) $('lift').textContent = elevator.near(player.x, player.z) ? 'Elevador' : 'Subir';
   rig.update(dt); dismantle.update(dt, !!held || !!keys.Space, shopping); bots.update(dt);
   closeSlide=false;
   const sliding=terrain.update(dt,slideGrains);
   if (sliding>0) settling = true;
   if (settling && !terrain.settling) {
     settling = false;
-    revealed = robot.revealed(terrain.heightAt); hud();
+    revealed = robot.revealed(terrain.heightAt); hud(); noteDiscoveries();
     if (!rig.busy) save();
   }
   if(closeSlide && sliding>.006) sound.sand('sand','slide',Math.min(1,sliding*35));
   terrain.animate(dt); particles.update(dt);
-  renderer.render(scene, camera);
+  composer.render();
 }
 renderer.setAnimationLoop(() => { frame(Math.min(clock.getDelta(), .05)); ready(); });
 addEventListener('pagehide', save);
-window.__game = { camera, city, goCity, dismantle, setMode, version: VERSION, bots, hud, sky, state, player, rig, terrain, robot, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };
+window.__game = { camera, city, goCity, dismantle, setMode, version: VERSION, bots, hud, sky, state, player, rig, terrain, robot, elevator, digAt, frame, stop: () => renderer.setAnimationLoop(null), revealed: () => revealed };

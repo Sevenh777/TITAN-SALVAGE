@@ -70,3 +70,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Salvamento · 0.17.0
 - Branch `cursor/safer-save-load-e329`. Conferir no celular o aviso de save inválido, a exportação e a importação, e se o progresso permanece ao trocar de aplicativo. Aguardar aprovação para mesclar.
+
+## Mina vertical · 0.18.0
+- Branch `cursor/titan-vertical-3d3e`. Conferir no celular a ponta do dedo, a descida pela mina, o elevador até a oficina e a migração de um save antigo. Aguardar aprovação para mesclar.
