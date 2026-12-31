@@ -1,6 +1,6 @@
 # TITAN: Salvage — o que é o jogo
 
-Versão descrita: 0.16.0. O nome é provisório. **O final está no último item (spoiler).**
+Versão descrita: 0.17.0. O nome é provisório. **O final está no último item (spoiler).**
 
 ## Em uma frase
 Jogo 3D relaxante, em primeira pessoa, em que você desenterra um robô gigante no deserto e o desmonta peça por peça, evoluindo as ferramentas no caminho.
@@ -61,7 +61,7 @@ A partir do aspirador dá para comprar até 5 **robôs aspiradores**, que cavam 
 São 232 fixações: cabeça, pescoço, mãos, braços, ombros, pés, pernas, coxas, quadril, abdômen e peito. Muitas peças têm mais de uma camada. As peças retiradas ficam expostas ao lado da oficina.
 
 ## Mundo
-Deserto com ciclo de dia e noite (um dia dura 4 minutos). O progresso é salvo no próprio navegador; "Recomeçar" apaga.
+Deserto com ciclo de dia e noite (um dia dura 4 minutos). O progresso é salvo no próprio navegador e também quando a página fica oculta. Em Áudio e opções dá para exportar ou importar o save. Se o save não puder ser lido, o original é preservado e o jogo avisa. "Recomeçar" apaga.
 
 ## Estado atual
 Jogável do começo ao fim. A edição Horizonte está em teste. Faltam sessões longas e validação em celular físico.

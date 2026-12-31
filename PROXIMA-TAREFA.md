@@ -67,3 +67,6 @@ Criar branch `prototype/01-escavacao-animada` a partir de main. Implementar some
 
 ## Compras na oficina e paisagem · 0.16.0
 - Branch `feature/horizonte-0.13.0`, PR #3. Conferir no celular a compra direta na vitrine, com a rotação automática ligada e desligada. Aguardar aprovação para mesclar.
+
+## Salvamento · 0.17.0
+- Branch `cursor/safer-save-load-e329`. Conferir no celular o aviso de save inválido, a exportação e a importação, e se o progresso permanece ao trocar de aplicativo. Aguardar aprovação para mesclar.

@@ -260,15 +260,23 @@ export function createTerrain(scene) {
     for (let i = 0; i < u.length; i += 8192) out += String.fromCharCode(...u.subarray(i, i + 8192));
     return btoa(out);
   }
+  // Confere o tamanho antes de aplicar: um terreno de outra versão não pode entrar pela metade.
+  function decode(s) {
+    if (typeof s !== 'string' || !s) return null;
+    try {
+      const raw = atob(s), u = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+      if (u.byteLength !== h.length * 2) return null;
+      return new Int16Array(u.buffer);
+    } catch { return null; }
+  }
   function load(s) {
-    const raw = atob(s), u = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
-    const a = new Int16Array(u.buffer);
-    if (a.length !== h.length) return;
+    const a = decode(s); if (!a) return false;
     clearSlide();
     // A superfície gravada já inclui a areia transferida até aquele instante.
     a.forEach((v,i) => h[i]=v/1000);
     refreshAll();
+    return true;
   }
 
   reset();
@@ -281,5 +289,5 @@ export function createTerrain(scene) {
     }
     refreshAll();
   }
-  return { get settling() { return active.length>0; }, expose, blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load };
+  return { get settling() { return active.length>0; }, expose, blow, animate, colorAt, heightAt, dig, raycast, update, reset, serialize, load, accepts: s => !!decode(s) };
 }

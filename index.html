@@ -35,8 +35,18 @@
   <label>Efeitos <input id="fx" type="range" min="0" max="100" value="65"></label>
   <label>Silenciar tudo <input type="checkbox" id="mute"></label>
   <label>Reduzir movimento <input type="checkbox" id="gentle"></label>
+  <button id="exportSave" type="button">Exportar save</button>
+  <button id="importSaveBtn" type="button">Importar save</button>
+  <input id="importSave" type="file" accept=".json,application/json" hidden>
   <button id="reset">Recomeçar</button>
 </dialog>
+<div id="saveAlert" class="glass" hidden>
+  <p id="saveAlertText"></p>
+  <div>
+    <button id="saveKeep" type="button">Continuar</button>
+    <button id="saveDownload" type="button">Baixar save original</button>
+  </div>
+</div>
 <button id="mode" hidden></button><div id="work"></div>
 <button id="final" hidden>Montar o seu TITAN</button>
 <div id="pilot"><div class="glass">Cidade destruída <b id="wreck">0%</b></div><div id="acts"><button data-act="punch">Soco</button><button data-act="jump">Salto</button><button data-act="beam">Raio</button></div><button id="leave" class="glass">Voltar ao deserto</button></div>
